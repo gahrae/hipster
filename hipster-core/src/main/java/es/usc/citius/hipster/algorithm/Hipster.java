@@ -26,6 +26,8 @@ import es.usc.citius.hipster.model.Node;
 import es.usc.citius.hipster.model.function.NodeExpander;
 import es.usc.citius.hipster.model.function.impl.ADStarNodeExpander;
 import es.usc.citius.hipster.model.function.impl.ADStarNodeFactory;
+import es.usc.citius.hipster.model.function.impl.BinaryOperation;
+import es.usc.citius.hipster.model.function.impl.ScalarOperation;
 import es.usc.citius.hipster.model.impl.ADStarNodeImpl;
 import es.usc.citius.hipster.model.problem.SearchComponents;
 import es.usc.citius.hipster.model.problem.SearchProblem;
@@ -94,6 +96,63 @@ public final class Hipster {
 	public static <A, S, C extends Comparable<C>, N extends HeuristicNode<A, S, C, N>> Dijkstra<A, S, C, N> createDijkstra(
 			SearchProblem<A, S, N> components) {
 		return new Dijkstra<A, S, C, N>(components.getInitialNode(), components.getExpander());
+	}
+
+	/**
+	 * Instantiates a weighted A* algorithm for a problem with {@code Double} costs. Nodes
+	 * are expanded in order of {@code cost + weight * heuristic}. With an admissible
+	 * heuristic, the cost of the solution is at most {@code weight} times the optimal
+	 * cost (for a weight of 1 or greater).
+	 *
+	 * @param components
+	 *            search problem definition with the components of the algorithm
+	 * @param weight
+	 *            weight of the heuristic (0 or greater). 1 is A*, 0 is Dijkstra.
+	 * @param <A>
+	 *            type of the actions
+	 * @param <S>
+	 *            type of the states
+	 * @param <N>
+	 *            type of the nodes
+	 * @return instance of
+	 *         {@link es.usc.citius.hipster.algorithm.WeightedAStar} for the
+	 *         problem definition.
+	 */
+	public static <A, S, N extends HeuristicNode<A, S, Double, N>> WeightedAStar<A, S, Double, N> createWeightedAStar(
+			SearchProblem<A, S, N> components, double weight) {
+		return createWeightedAStar(components, weight, BinaryOperation.doubleAdditionOp(),
+				ScalarOperation.doubleMultiplicationOp());
+	}
+
+	/**
+	 * Instantiates a weighted A* algorithm for a problem with any type of cost, given
+	 * the operations to add costs and to multiply a cost by a number.
+	 *
+	 * @param components
+	 *            search problem definition with the components of the algorithm
+	 * @param weight
+	 *            weight of the heuristic (0 or greater). 1 is A*, 0 is Dijkstra.
+	 * @param addOperation
+	 *            operation to add two costs
+	 * @param scaleOperation
+	 *            operation to multiply a cost by a number
+	 * @param <A>
+	 *            type of the actions
+	 * @param <S>
+	 *            type of the states
+	 * @param <C>
+	 *            type of the cost
+	 * @param <N>
+	 *            type of the nodes
+	 * @return instance of
+	 *         {@link es.usc.citius.hipster.algorithm.WeightedAStar} for the
+	 *         problem definition.
+	 */
+	public static <A, S, C extends Comparable<C>, N extends HeuristicNode<A, S, C, N>> WeightedAStar<A, S, C, N> createWeightedAStar(
+			SearchProblem<A, S, N> components, double weight, BinaryOperation<C> addOperation,
+			ScalarOperation<C> scaleOperation) {
+		return new WeightedAStar<A, S, C, N>(components.getInitialNode(), components.getExpander(), weight,
+				addOperation, scaleOperation);
 	}
 
 	/**

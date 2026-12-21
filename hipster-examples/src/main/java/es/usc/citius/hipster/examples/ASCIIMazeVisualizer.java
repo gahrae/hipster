@@ -377,8 +377,14 @@ public class ASCIIMazeVisualizer {
             "A*",
             "IDA*",
             "Iterative Deepening DFS (IDDFS, fewest steps, slow)",
-            "Greedy Best-First Search (non-optimal)"
+            "Greedy Best-First Search (non-optimal)",
+            "Weighted A* (weight 2, cost at most 2x optimal)"
     };
+
+    /**
+     * Weight of the heuristic used by the weighted A* option.
+     */
+    static final double WEIGHTED_ASTAR_WEIGHT = 2d;
 
     private Iterator<? extends Node<?, Point, ?>> createAlgorithm(Maze2D maze) {
         return createAlgorithm(comboAlgorithm.getSelectedIndex(), maze);
@@ -415,6 +421,9 @@ public class ASCIIMazeVisualizer {
                 break;
             case 7:
                 iterator = Hipster.createGreedyBestFirstSearch(buildProblem(maze, true)).iterator();
+                break;
+            case 8:
+                iterator = Hipster.createWeightedAStar(buildProblem(maze, true), WEIGHTED_ASTAR_WEIGHT).iterator();
                 break;
             default:
                 throw new IllegalStateException("Invalid algorithm");

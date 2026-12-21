@@ -28,6 +28,7 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Runs every algorithm offered by {@link ASCIIMazeVisualizer} on every maze it offers,
@@ -45,6 +46,8 @@ public class ASCIIMazeVisualizerAlgorithmsTest {
     private static final List<Integer> SKIPPED = Arrays.asList(5);
     // Algorithms that must find the path with the fewest steps
     private static final List<Integer> FEWEST_STEPS = Arrays.asList(1, 6);
+    // Weighted A*: cost at most ASCIIMazeVisualizer.WEIGHTED_ASTAR_WEIGHT times the optimal
+    private static final int WEIGHTED_ASTAR = 8;
 
     private static Node<?, Point, ?> solve(int algorithm, Maze2D maze) {
         Iterator<? extends Node<?, Point, ?>> it = ASCIIMazeVisualizer.createAlgorithm(algorithm, maze);
@@ -74,6 +77,9 @@ public class ASCIIMazeVisualizerAlgorithmsTest {
                 assertNotNull(name + " did not reach the goal", goal);
                 if (OPTIMAL_COST.contains(a)) {
                     assertEquals(name + " cost", cost(dijkstra), cost(goal), 1e-6);
+                }
+                if (a == WEIGHTED_ASTAR) {
+                    assertTrue(name + " cost", cost(goal) <= ASCIIMazeVisualizer.WEIGHTED_ASTAR_WEIGHT * cost(dijkstra) + 1e-6);
                 }
                 if (FEWEST_STEPS.contains(a)) {
                     assertEquals(name + " steps", bfs.pathSize(), goal.pathSize());
