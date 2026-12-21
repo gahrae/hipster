@@ -412,7 +412,8 @@ public class ASCIIMazeVisualizer {
             "Beam Search (width 10, non-optimal)",
             "Bidirectional Dijkstra",
             "ARA* (anytime: improves the solution until optimal)",
-            "RBFS (low memory; only for small mazes like 6)"
+            "RBFS (low memory; only for small mazes like 6)",
+            "SMA* (300 nodes of memory; only for small mazes like 6)"
     };
 
     /**
@@ -440,7 +441,12 @@ public class ASCIIMazeVisualizer {
      * Algorithms that only finish in the small mazes ({@link #SMALL_MAZES}): they use little
      * memory but expand the same nodes many times, which in large grids takes too long.
      */
-    static final Set<Integer> SMALL_MAZES_ONLY = new HashSet<Integer>(Arrays.asList(12));
+    static final Set<Integer> SMALL_MAZES_ONLY = new HashSet<Integer>(Arrays.asList(12, 13));
+
+    /**
+     * Maximum number of nodes kept in memory by SMA*.
+     */
+    static final int SMASTAR_MEMORY = 300;
 
     private Iterator<? extends Node<?, Point, ?>> createAlgorithm(Maze2D maze) {
         return createAlgorithm(comboAlgorithm.getSelectedIndex(), maze);
@@ -493,6 +499,9 @@ public class ASCIIMazeVisualizer {
                 break;
             case 12:
                 iterator = Hipster.createRecursiveBestFirstSearch(buildProblem(maze, true)).iterator();
+                break;
+            case 13:
+                iterator = Hipster.createSMAStar(buildProblem(maze, true), SMASTAR_MEMORY).iterator();
                 break;
             default:
                 throw new IllegalStateException("Invalid algorithm");

@@ -32,6 +32,7 @@ The current version of the library comes with some very well-known and wide used
         * Weighted A*: faster, with solutions at most `weight` times the optimal cost.
         * IDA star (IDA*), Iterative Deepening A*.
         * RBFS: Recursive Best-First Search.
+        * SMA*: Simplified Memory-Bounded A*.
         * ARA*: Anytime Repairing A*.
         * AD star (AD*): Anytime Dynamic A*.
     * Local search:
@@ -166,8 +167,8 @@ mvn -pl hipster-examples exec:java -Dexec.mainClass=es.usc.citius.hipster.exampl
 
 Iterative deepening (IDDFS) and IDA* run with the pruning of revisited states enabled, since the grid has an exponential
 number of paths. They still need many more steps than the other algorithms (IDA* needs thousands of iterations, one per
-distinct path cost), so they are best run without realtime printing. RBFS uses very little memory but expands the
-same cells many times, so it only finishes in small mazes (like maze 6).
+distinct path cost), so they are best run without realtime printing. RBFS and SMA* use little memory but expand the
+same cells many times, so they only finish in small mazes (like maze 6).
 
 ## What's next?
 

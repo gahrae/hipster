@@ -444,6 +444,31 @@ public final class Hipster {
 	}
 
 	/**
+	 * Instantiates a SMA* (Simplified Memory-Bounded A*) algorithm given a problem
+	 * definition. It works like A* but keeps at most {@code memoryLimit} nodes in
+	 * memory, forgetting the least promising ones when it needs more.
+	 *
+	 * @param components
+	 *            search problem definition with the components of the algorithm
+	 * @param memoryLimit
+	 *            maximum number of nodes kept in memory (2 or greater)
+	 * @param <A>
+	 *            type of the actions
+	 * @param <S>
+	 *            type of the states
+	 * @param <C>
+	 *            type of the cost
+	 * @param <N>
+	 *            type of the nodes
+	 * @return instance of {@link es.usc.citius.hipster.algorithm.SMAStar} for
+	 *         the problem definition
+	 */
+	public static <A, S, C extends Comparable<C>, N extends HeuristicNode<A, S, C, N>> SMAStar<A, S, C, N> createSMAStar(
+			SearchProblem<A, S, N> components, int memoryLimit) {
+		return new SMAStar<A, S, C, N>(components.getInitialNode(), components.getExpander(), memoryLimit);
+	}
+
+	/**
 	 * Instantiates a IDA* algorithm given a problem definition.
 	 *
 	 * @param components
