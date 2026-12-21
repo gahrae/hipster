@@ -375,7 +375,7 @@ public class ASCIIMazeVisualizer {
             "Bellman Ford",
             "Dijkstra (Uniform-Cost Search)",
             "A*",
-            "IDA*",
+            "IDA* (slow in mazes: untick realtime printing)",
             "Iterative Deepening DFS (IDDFS, fewest steps, slow)",
             "Greedy Best-First Search (non-optimal)",
             "Weighted A* (weight 2, cost at most 2x optimal)"
@@ -413,7 +413,8 @@ public class ASCIIMazeVisualizer {
                 iterator = Hipster.createAStar(buildProblem(maze, true)).iterator();
                 break;
             case 5:
-                iterator = Hipster.createIDAStar(buildProblem(maze, true)).iterator();
+                // Pruning revisited states avoids exploring the exponential number of paths in the grid
+                iterator = Hipster.createIDAStar(buildProblem(maze, true), true).iterator();
                 break;
             case 6:
                 // Pruning revisited states avoids exploring the exponential number of paths in the grid

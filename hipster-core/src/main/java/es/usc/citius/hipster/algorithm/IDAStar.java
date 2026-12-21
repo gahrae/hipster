@@ -16,11 +16,11 @@
 
 package es.usc.citius.hipster.algorithm;
 
-
-
-
 import es.usc.citius.hipster.model.HeuristicNode;
 import es.usc.citius.hipster.model.function.NodeExpander;
+
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * <p>
@@ -31,6 +31,15 @@ import es.usc.citius.hipster.model.function.NodeExpander;
  * <a href="http://www.sciencedirect.com/science/article/pii/0004370285900840">Original paper</a>:
  * Richard E. Korf <i><b>"Depth-first Iterative-Deepening: An Optimal Admissible Tree Search."</b></i>,
  * Artificial Intelligence, vol. 27, pp. 97-109, 1985.
+ *
+ * <p>
+ * A successor is skipped when its state is already on the current path, so the search
+ * never follows a cycle. In graphs with many paths to the same states (such as grids) the
+ * number of paths still grows exponentially; the optional pruning mode also skips a state
+ * already reached in the current iteration with the same or a lower cost. The solution is
+ * still optimal (with an admissible heuristic and non-negative costs), but the search needs
+ * memory for every state reached in an iteration.
+ * </p>
  *
  * @param <A> action type.
  * @param <S> state type.
@@ -43,13 +52,29 @@ import es.usc.citius.hipster.model.function.NodeExpander;
  */
 public class IDAStar<A,S,C extends Comparable<C>,N extends HeuristicNode<A,S,C,N>> extends DepthFirstSearch<A,S,N> {
 
+    protected final boolean pruneRevisitedStates;
+
     /**
-     * 
-     * @param initialNode
-     * @param expander 
+     * @param initialNode the initial node (which contains the initial state of the search).
+     * @param expander function to obtain (expand) a node to obtain the successor nodes.
      */
     public IDAStar(N initialNode, NodeExpander<A,S,N> expander) {
+        this(initialNode, expander, false);
+    }
+
+    /**
+     * @param initialNode the initial node (which contains the initial state of the search).
+     * @param expander function to obtain (expand) a node to obtain the successor nodes.
+     * @param pruneRevisitedStates if true, each iteration skips states already reached with
+     *                             the same or a lower cost.
+     */
+    public IDAStar(N initialNode, NodeExpander<A,S,N> expander, boolean pruneRevisitedStates) {
         super(initialNode, expander);
+        this.pruneRevisitedStates = pruneRevisitedStates;
+    }
+
+    public boolean isPruneRevisitedStates() {
+        return pruneRevisitedStates;
     }
 
     /**
@@ -63,12 +88,39 @@ public class IDAStar<A,S,C extends Comparable<C>,N extends HeuristicNode<A,S,C,N
         protected C fLimit;
         protected C minfLimit;
         protected int reinitialization = 0;
+        // Lowest cost at which each state has been reached in the current iteration
+        // (only used when pruning revisited states)
+        protected Map<S, C> lowestCost = new HashMap<S, C>();
 
         protected Iterator(){
             // Set initial bound
             super();
             fLimit = initialNode.getEstimation();
             minfLimit = null;
+            if (pruneRevisitedStates) lowestCost.put(initialNode.state(), initialNode.getCost());
+        }
+
+        /**
+         * Returns true if the state is on the path from the initial node to the
+         * node at the top of the stack.
+         */
+        protected boolean isOnCurrentPath(S state) {
+            for (Object frame : getStack()) {
+                if (((StackFrameNode) frame).getNode().state().equals(state)) return true;
+            }
+            return false;
+        }
+
+        /**
+         * When pruning revisited states, returns true if the state of the node was already
+         * reached in this iteration with the same or a lower cost, and records the cost otherwise.
+         */
+        protected boolean prune(N node) {
+            if (!pruneRevisitedStates) return false;
+            C previous = lowestCost.get(node.state());
+            if (previous != null && previous.compareTo(node.getCost()) <= 0) return true;
+            lowestCost.put(node.state(), node.getCost());
+            return false;
         }
 
         protected void updateMinFLimit(C currentFLimit){
@@ -93,6 +145,8 @@ public class IDAStar<A,S,C extends Comparable<C>,N extends HeuristicNode<A,S,C,N
                         fLimit = minfLimit;
                         reinitialization++;
                         minfLimit = null;
+                        lowestCost.clear();
+                        if (pruneRevisitedStates) lowestCost.put(initialNode.state(), initialNode.getCost());
                         super.getStack().addLast(new StackFrameNode(initialNode));
                         nextNode = processNextNode();
                     }
@@ -136,8 +190,10 @@ public class IDAStar<A,S,C extends Comparable<C>,N extends HeuristicNode<A,S,C,N
             if (current.getSuccessors().hasNext()){
                 // 3 - Node has at least one neighbor
                 N successor = current.getSuccessors().next();
-                // push the node
-                super.getStack().addLast(new StackFrameNode(successor));
+                // push the node, unless it closes a cycle or it is pruned
+                if (!isOnCurrentPath(successor.state()) && !prune(successor)) {
+                    super.getStack().addLast(new StackFrameNode(successor));
+                }
                 return current;
 
             } else {

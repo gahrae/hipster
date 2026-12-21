@@ -35,15 +35,14 @@ import static org.junit.Assert.assertTrue;
  * without the user interface, and checks the solutions.
  */
 public class ASCIIMazeVisualizerAlgorithmsTest {
-    private static final int MAX_STEPS = 1000000;
+    // IDA* needs millions of steps in some mazes: diagonal moves give many different
+    // f-values, so it needs thousands of iterations (about 2800 in maze 5)
+    private static final int MAX_STEPS = 10000000;
     // Indexes in ASCIIMazeVisualizer.ALGORITHMS
     private static final int BFS = 1;
     private static final int DIJKSTRA = 3;
     // Algorithms that must find the path with the lowest cost
-    private static final List<Integer> OPTIMAL_COST = Arrays.asList(2, 3, 4);
-    // IDA* (5) is skipped: like plain IDDFS, it explores an exponential number of paths in
-    // these grids and does not reach the goal of most mazes within millions of steps.
-    private static final List<Integer> SKIPPED = Arrays.asList(5);
+    private static final List<Integer> OPTIMAL_COST = Arrays.asList(2, 3, 4, 5);
     // Algorithms that must find the path with the fewest steps
     private static final List<Integer> FEWEST_STEPS = Arrays.asList(1, 6);
     // Weighted A*: cost at most ASCIIMazeVisualizer.WEIGHTED_ASTAR_WEIGHT times the optimal
@@ -71,7 +70,6 @@ public class ASCIIMazeVisualizerAlgorithmsTest {
             Node<?, Point, ?> dijkstra = solve(DIJKSTRA, maze);
             Node<?, Point, ?> bfs = solve(BFS, maze);
             for (int a = 0; a < ASCIIMazeVisualizer.ALGORITHMS.length; a++) {
-                if (SKIPPED.contains(a)) continue;
                 String name = ASCIIMazeVisualizer.ALGORITHMS[a] + " in maze " + (m + 1);
                 Node<?, Point, ?> goal = solve(a, maze);
                 assertNotNull(name + " did not reach the goal", goal);

@@ -158,8 +158,9 @@ mvn install -DskipTests
 mvn -pl hipster-examples exec:java -Dexec.mainClass=es.usc.citius.hipster.examples.ASCIIMazeVisualizer
 ```
 
-Iterative deepening (IDDFS) runs with the pruning of revisited states enabled, since the grid has an exponential
-number of paths. It still needs many more steps than the other algorithms, so it is best run without realtime printing.
+Iterative deepening (IDDFS) and IDA* run with the pruning of revisited states enabled, since the grid has an exponential
+number of paths. They still need many more steps than the other algorithms (IDA* needs thousands of iterations, one per
+distinct path cost), so they are best run without realtime printing.
 
 ## What's next?
 

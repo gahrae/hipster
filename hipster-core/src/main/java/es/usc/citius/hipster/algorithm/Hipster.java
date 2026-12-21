@@ -360,6 +360,33 @@ public final class Hipster {
 	}
 
 	/**
+	 * Instantiates a IDA* algorithm given a problem definition, with the option to
+	 * prune revisited states. Pruning makes the search practical in graphs with many
+	 * paths to the same states (like grids), at the cost of memory for the states
+	 * reached in each iteration.
+	 *
+	 * @param components
+	 *            search problem definition with the components of the algorithm
+	 * @param pruneRevisitedStates
+	 *            if true, each iteration skips states already reached with the same
+	 *            or a lower cost
+	 * @param <A>
+	 *            type of the actions
+	 * @param <S>
+	 *            type of the states
+	 * @param <C>
+	 *            type of the cost
+	 * @param <N>
+	 *            type of the nodes
+	 * @return instance of {@link es.usc.citius.hipster.algorithm.IDAStar} for
+	 *         the problem definition
+	 */
+	public static <A, S, C extends Comparable<C>, N extends HeuristicNode<A, S, C, N>> IDAStar<A, S, C, N> createIDAStar(
+			SearchProblem<A, S, N> components, boolean pruneRevisitedStates) {
+		return new IDAStar<A, S, C, N>(components.getInitialNode(), components.getExpander(), pruneRevisitedStates);
+	}
+
+	/**
 	 * Instantiates a Hill Climbing algorithm given a problem definition.
 	 *
 	 * @param components
