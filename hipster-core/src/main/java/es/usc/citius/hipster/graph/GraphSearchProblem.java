@@ -86,7 +86,7 @@ public final class GraphSearchProblem {
                     }
                 };
             }
-            return new CostType<E>(tf);
+            return new CostType<E>(tf, predecessorFunction(graph, tf));
         }
 
         public <E> CostType<E> inGraphWithLexicographicalOrder(final HipsterGraph<V, E> graph) {
@@ -127,14 +127,40 @@ public final class GraphSearchProblem {
                     }
                 };
             }
-            return new CostType<E>(tf);
+            return new CostType<E>(tf, predecessorFunction(graph, tf));
+        }
+
+        /**
+         * Creates the predecessor function of a graph: for a vertex, the transitions to the
+         * vertices with an edge towards it. Each transition goes from the vertex to its
+         * predecessor and its action is the value of the edge (predecessor -> vertex). In
+         * undirected graphs it is the same as the successor function.
+         */
+        private <E> TransitionFunction<E, V> predecessorFunction(final HipsterGraph<V, E> graph,
+                                                                 TransitionFunction<E, V> tf) {
+            if (!(graph instanceof HipsterDirectedGraph)) {
+                return tf;
+            }
+            final HipsterDirectedGraph<V, E> dg = (HipsterDirectedGraph<V, E>) graph;
+            return new TransitionFunction<E, V>() {
+                @Override
+                public Iterable<Transition<E, V>> transitionsFrom(final V state) {
+                    ArrayList<Transition<E, V>> transitions = new ArrayList<Transition<E, V>>();
+                    for (GraphEdge<V, E> edge : dg.incomingEdgesOf(state)) {
+                        transitions.add(Transition.create(state, edge.getEdgeValue(), edge.getVertex1()));
+                    }
+                    return transitions;
+                }
+            };
         }
 
         public class CostType<E> {
             private TransitionFunction<E, V> tf;
+            private TransitionFunction<E, V> pf;
 
-            private CostType(TransitionFunction<E, V> tf) {
+            private CostType(TransitionFunction<E, V> tf, TransitionFunction<E, V> pf) {
                 this.tf = tf;
+                this.pf = pf;
             }
 
             public HeuristicType<Double> takeCostsFromEdges() {
@@ -218,6 +244,21 @@ public final class GraphSearchProblem {
                     return new Final(hf);
                 }
 
+                /**
+                 * @return search components without heuristic (it always estimates the
+                 * identity cost, for example 0), with the successor and predecessor
+                 * functions of the graph.
+                 */
+                public SearchComponents<E, V, C> components() {
+                    HeuristicFunction<V, C> zero = new HeuristicFunction<V, C>() {
+                        @Override
+                        public C estimate(V state) {
+                            return costAlgebra.getIdentityElem();
+                        }
+                    };
+                    return new SearchComponents<E, V, C>(fromVertex, toVertex, cf, zero, tf, pf, costAlgebra, scaleAlgebra);
+                }
+
                 public SearchProblem<E, V, WeightedNode<E, V, C>> build() {
                     return ProblemBuilder.create()
                             .initialState(fromVertex)
@@ -235,7 +276,7 @@ public final class GraphSearchProblem {
                     }
 
                     public SearchComponents<E, V, C> components(){
-                        return new SearchComponents<E, V, C>(fromVertex, toVertex, cf, hf, tf, tf, costAlgebra, scaleAlgebra);
+                        return new SearchComponents<E, V, C>(fromVertex, toVertex, cf, hf, tf, pf, costAlgebra, scaleAlgebra);
                     }
 
                     public SearchProblem<E, V, WeightedNode<E, V, C>> build() {

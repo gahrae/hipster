@@ -11,9 +11,13 @@ import es.usc.citius.hipster.model.Node;
 import es.usc.citius.hipster.model.Transition;
 import es.usc.citius.hipster.model.function.CostFunction;
 import es.usc.citius.hipster.model.function.HeuristicFunction;
+import es.usc.citius.hipster.model.function.TransitionFunction;
+import es.usc.citius.hipster.model.function.impl.BinaryOperation;
+import es.usc.citius.hipster.model.function.impl.ScalarOperation;
 import es.usc.citius.hipster.model.function.impl.StateTransitionFunction;
 import es.usc.citius.hipster.model.impl.WeightedNode;
 import es.usc.citius.hipster.model.problem.ProblemBuilder;
+import es.usc.citius.hipster.model.problem.SearchComponents;
 import es.usc.citius.hipster.model.problem.SearchProblem;
 import es.usc.citius.hipster.util.examples.maze.Maze2D;
 import es.usc.citius.hipster.util.examples.maze.Mazes;
@@ -379,7 +383,8 @@ public class ASCIIMazeVisualizer {
             "Iterative Deepening DFS (IDDFS, fewest steps, slow)",
             "Greedy Best-First Search (non-optimal)",
             "Weighted A* (weight 2, cost at most 2x optimal)",
-            "Beam Search (width 10, non-optimal)"
+            "Beam Search (width 10, non-optimal)",
+            "Bidirectional Dijkstra"
     };
 
     /**
@@ -435,6 +440,9 @@ public class ASCIIMazeVisualizer {
             case 9:
                 iterator = Hipster.createBeamSearch(buildProblem(maze, true), BEAM_WIDTH).iterator();
                 break;
+            case 10:
+                iterator = Hipster.createBidirectionalSearch(buildComponents(maze, false)).iterator();
+                break;
             default:
                 throw new IllegalStateException("Invalid algorithm");
         }
@@ -463,6 +471,39 @@ public class ASCIIMazeVisualizer {
         return maze.getReplacedMazeString(replacements);
     }
 
+    /**
+     * Cost of a move: the distance between both cells (1 or the square root of 2).
+     */
+    static CostFunction<Void, Point, Double> costFunction() {
+        return new CostFunction<Void, Point, Double>() {
+            @Override
+            public Double evaluate(Transition<Void, Point> transition) {
+                Point source = transition.getFromState();
+                Point destination = transition.getState();
+                double distance = source.distance(destination);
+                double roundedDistance = (double) Math.round(distance * 1e5) / 1e5;
+                return roundedDistance;
+            }
+        };
+    }
+
+    /**
+     * Straight-line distance to the goal, or 0 if no heuristic is used.
+     */
+    static HeuristicFunction<Point, Double> heuristicFunction(final Maze2D maze, final boolean heuristic) {
+        return new HeuristicFunction<Point, Double>() {
+            @Override
+            public Double estimate(Point state) {
+                if (heuristic) {
+                    double distance = state.distance(maze.getGoalLoc());
+                    double roundedDistance = (double) Math.round(distance * 1e5) / 1e5;
+                    return roundedDistance;
+                }
+                return 0d;
+            }
+        };
+    }
+
     static SearchProblem<Void, Point, WeightedNode<Void, Point, Double>> buildProblem(final Maze2D maze, final boolean heuristic) {
         return ProblemBuilder.create()
                 .initialState(maze.getInitialLoc())
@@ -473,27 +514,29 @@ public class ASCIIMazeVisualizer {
                         return maze.validLocationsFrom(state);
                     }
                 })
-                .useCostFunction(new CostFunction<Void, Point, Double>() {
-                    @Override
-                    public Double evaluate(Transition<Void, Point> transition) {
-                        Point source = transition.getFromState();
-                        Point destination = transition.getState();
-                        double distance = source.distance(destination);
-                        double roundedDistance = (double) Math.round(distance * 1e5) / 1e5;
-                        return roundedDistance;
-                    }
-                })
-                .useHeuristicFunction(new HeuristicFunction<Point, Double>() {
-                    @Override
-                    public Double estimate(Point state) {
-                        if (heuristic) {
-                            double distance = state.distance(maze.getGoalLoc());
-                            double roundedDistance = (double) Math.round(distance * 1e5) / 1e5;
-                            return roundedDistance;
-                        }
-                        return 0d;
-                    }
-                })
+                .useCostFunction(costFunction())
+                .useHeuristicFunction(heuristicFunction(maze, heuristic))
                 .build();
+    }
+
+    /**
+     * Search components of the maze, used by the algorithms that need the goal or the
+     * predecessors of a cell. Moves can be undone, so the predecessors of a cell are the
+     * cells reachable from it.
+     */
+    static SearchComponents<Void, Point, Double> buildComponents(final Maze2D maze, final boolean heuristic) {
+        TransitionFunction<Void, Point> moves = new TransitionFunction<Void, Point>() {
+            @Override
+            public Iterable<Transition<Void, Point>> transitionsFrom(Point state) {
+                List<Transition<Void, Point>> transitions = new ArrayList<Transition<Void, Point>>();
+                for (Point next : maze.validLocationsFrom(state)) {
+                    transitions.add(Transition.create(state, next));
+                }
+                return transitions;
+            }
+        };
+        return new SearchComponents<Void, Point, Double>(maze.getInitialLoc(), maze.getGoalLoc(), costFunction(),
+                heuristicFunction(maze, heuristic), moves, moves, BinaryOperation.doubleAdditionOp(),
+                ScalarOperation.doubleMultiplicationOp());
     }
 }

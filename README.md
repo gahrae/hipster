@@ -24,6 +24,7 @@ The current version of the library comes with some very well-known and wide used
         * IDDFS: Iterative-Deepening-Depth-First-Search.
         * Dijkstra's algorithm, also known as Uniform-Cost Search (UCS).
         * Bellman-Ford.
+        * Bidirectional search (bidirectional Dijkstra).
     * Informed search:
         * Greedy Best-First Search.
         * Beam Search.

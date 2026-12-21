@@ -234,6 +234,31 @@ public final class Hipster {
 	}
 
 	/**
+	 * Instantiates a bidirectional uniform-cost search (bidirectional Dijkstra),
+	 * which searches forward from the initial state and backward from the goal at
+	 * the same time. The components must define the goal and a predecessor function
+	 * (see {@link es.usc.citius.hipster.graph.GraphSearchProblem} to create them for
+	 * a graph). The path found is optimal; the heuristic is not used.
+	 *
+	 * @param components
+	 *            search components with the initial state, the goal and the
+	 *            successor and predecessor functions
+	 * @param <A>
+	 *            type of the actions
+	 * @param <S>
+	 *            type of the states
+	 * @param <C>
+	 *            type of the cost
+	 * @return instance of
+	 *         {@link es.usc.citius.hipster.algorithm.BidirectionalSearch} for the
+	 *         search components.
+	 */
+	public static <A, S, C extends Comparable<C>> BidirectionalSearch<A, S, C> createBidirectionalSearch(
+			SearchComponents<A, S, C> components) {
+		return new BidirectionalSearch<A, S, C>(components);
+	}
+
+	/**
 	 * Instantiates a Bellman Ford algorithm for a problem definition.
 	 *
 	 * @param components
