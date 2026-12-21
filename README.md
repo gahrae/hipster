@@ -22,7 +22,7 @@ The current version of the library comes with some very well-known and wide used
         * BFS: Breadth-First-Search.
         * DLS: Depth-Limited-Search.
         * IDDFS: Iterative-Deepening-Depth-First-Search.
-        * Dijkstra's algorithm.
+        * Dijkstra's algorithm, also known as Uniform-Cost Search (UCS).
         * Bellman-Ford.
     * Informed search:
         * A star (A*).

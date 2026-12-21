@@ -373,7 +373,7 @@ public class ASCIIMazeVisualizer {
             "Depth First Search (DFS, non-optimal)",
             "Breadth First Search (BFS, non-optimal) ",
             "Bellman Ford",
-            "Dijkstra",
+            "Dijkstra (Uniform-Cost Search)",
             "A*",
             "IDA*",
             "Iterative Deepening DFS (IDDFS, fewest steps, slow)"

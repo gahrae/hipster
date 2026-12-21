@@ -23,7 +23,8 @@ import java.util.Comparator;
 
 /**
  * <p>
- * Implementation of Dijkstra's algorithm (also known as uniform-cost search). Nodes are
+ * Implementation of Dijkstra's algorithm (also known as uniform-cost search, see
+ * {@link Hipster#createUniformCostSearch}). Nodes are
  * expanded in order of their cost from the initial node. Any heuristic defined in the
  * problem is ignored, so the nodes are expanded in the same order whether or not the
  * problem has a heuristic, and the path found is always optimal (for non-negative costs).

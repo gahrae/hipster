@@ -97,6 +97,31 @@ public final class Hipster {
 	}
 
 	/**
+	 * Instantiates a uniform-cost search (UCS) given a problem definition. Uniform-cost
+	 * search is the name used in Artificial Intelligence for Dijkstra's algorithm when
+	 * it starts from a single node and only adds nodes to the queue as they are reached,
+	 * which is how {@link es.usc.citius.hipster.algorithm.Dijkstra} works, so this method
+	 * returns the same algorithm as {@link #createDijkstra(SearchProblem)}.
+	 *
+	 * @param components
+	 *            search problem definition with the components of the algorithm
+	 * @param <A>
+	 *            type of the actions
+	 * @param <S>
+	 *            type of the states
+	 * @param <C>
+	 *            type of the cost
+	 * @param <N>
+	 *            type of the nodes
+	 * @return instance of {@link es.usc.citius.hipster.algorithm.Dijkstra} for the
+	 *         problem definition, ignoring any heuristic.
+	 */
+	public static <A, S, C extends Comparable<C>, N extends HeuristicNode<A, S, C, N>> Dijkstra<A, S, C, N> createUniformCostSearch(
+			SearchProblem<A, S, N> components) {
+		return createDijkstra(components);
+	}
+
+	/**
 	 * Instantiates a Bellman Ford algorithm for a problem definition.
 	 *
 	 * @param components
