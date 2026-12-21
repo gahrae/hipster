@@ -18,6 +18,8 @@ package es.usc.citius.hipster.algorithm;
 
 import es.usc.citius.hipster.algorithm.localsearch.AnnealingSearch;
 import es.usc.citius.hipster.algorithm.localsearch.HillClimbing;
+import es.usc.citius.hipster.algorithm.localsearch.RandomRestartHillClimbing;
+import es.usc.citius.hipster.algorithm.localsearch.StochasticHillClimbing;
 import es.usc.citius.hipster.algorithm.localsearch.AnnealingSearch.AcceptanceProbability;
 import es.usc.citius.hipster.algorithm.localsearch.AnnealingSearch.SuccessorFinder;
 import es.usc.citius.hipster.model.CostNode;
@@ -33,6 +35,7 @@ import es.usc.citius.hipster.model.problem.SearchComponents;
 import es.usc.citius.hipster.model.problem.SearchProblem;
 
 import java.util.Collections;
+import java.util.Random;
 
 /**
  * Util class to create algorithms easily. Each method expects a
@@ -434,6 +437,82 @@ public final class Hipster {
 	public static <A, S, C extends Comparable<C>, N extends HeuristicNode<A, S, C, N>> HillClimbing<A, S, C, N> createHillClimbing(
 			SearchProblem<A, S, N> components, boolean enforced) {
 		return new HillClimbing<A, S, C, N>(components.getInitialNode(), components.getExpander(), enforced);
+	}
+
+	/**
+	 * Instantiates a stochastic hill climbing algorithm, which moves to a random
+	 * successor among those that improve the current node, and stops at a local
+	 * optimum.
+	 *
+	 * @param components
+	 *            search problem definition with the components of the algorithm
+	 * @param random
+	 *            source of random numbers (use a seeded instance for reproducible results)
+	 * @param <A>
+	 *            type of the actions
+	 * @param <S>
+	 *            type of the states
+	 * @param <C>
+	 *            type of the cost
+	 * @param <N>
+	 *            type of the nodes
+	 * @return instance of
+	 *         {@link es.usc.citius.hipster.algorithm.localsearch.StochasticHillClimbing}
+	 */
+	public static <A, S, C extends Comparable<C>, N extends HeuristicNode<A, S, C, N>> StochasticHillClimbing<A, S, C, N> createStochasticHillClimbing(
+			SearchProblem<A, S, N> components, Random random) {
+		return new StochasticHillClimbing<A, S, C, N>(components.getInitialNode(), components.getExpander(),
+				StochasticHillClimbing.Variant.STOCHASTIC, random);
+	}
+
+	/**
+	 * Instantiates a first-choice hill climbing algorithm, which checks the
+	 * successors in random order and moves to the first one that improves the
+	 * current node, and stops at a local optimum.
+	 *
+	 * @param components
+	 *            search problem definition with the components of the algorithm
+	 * @param random
+	 *            source of random numbers (use a seeded instance for reproducible results)
+	 * @param <A>
+	 *            type of the actions
+	 * @param <S>
+	 *            type of the states
+	 * @param <C>
+	 *            type of the cost
+	 * @param <N>
+	 *            type of the nodes
+	 * @return instance of
+	 *         {@link es.usc.citius.hipster.algorithm.localsearch.StochasticHillClimbing}
+	 */
+	public static <A, S, C extends Comparable<C>, N extends HeuristicNode<A, S, C, N>> StochasticHillClimbing<A, S, C, N> createFirstChoiceHillClimbing(
+			SearchProblem<A, S, N> components, Random random) {
+		return new StochasticHillClimbing<A, S, C, N>(components.getInitialNode(), components.getExpander(),
+				StochasticHillClimbing.Variant.FIRST_CHOICE, random);
+	}
+
+	/**
+	 * Instantiates a random-restart hill climbing algorithm. Each climb uses a new
+	 * problem (usually with a random initial state) created by the generator.
+	 *
+	 * @param generator
+	 *            creates the problem for each climb
+	 * @param maxRestarts
+	 *            maximum number of restarts after the first climb
+	 * @param <A>
+	 *            type of the actions
+	 * @param <S>
+	 *            type of the states
+	 * @param <C>
+	 *            type of the cost
+	 * @param <N>
+	 *            type of the nodes
+	 * @return instance of
+	 *         {@link es.usc.citius.hipster.algorithm.localsearch.RandomRestartHillClimbing}
+	 */
+	public static <A, S, C extends Comparable<C>, N extends HeuristicNode<A, S, C, N>> RandomRestartHillClimbing<A, S, C, N> createRandomRestartHillClimbing(
+			RandomRestartHillClimbing.ProblemGenerator<A, S, N> generator, int maxRestarts) {
+		return new RandomRestartHillClimbing<A, S, C, N>(generator, maxRestarts);
 	}
 
 	/**
