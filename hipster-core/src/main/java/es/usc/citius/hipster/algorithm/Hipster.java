@@ -165,6 +165,8 @@ public final class Hipster {
 	 *
 	 * @param components
 	 *            search problem definition with the components of the algorithm
+	 * @param depth
+	 *            maximum depth of the nodes visited (the initial node has depth 0)
 	 * @param <A>
 	 *            type of the actions
 	 * @param <S>
@@ -172,7 +174,7 @@ public final class Hipster {
 	 * @param <N>
 	 *            type of the nodes
 	 * @return instance of
-	 *         {@link es.usc.citius.hipster.algorithm.DepthFirstSearch} for the
+	 *         {@link es.usc.citius.hipster.algorithm.DepthLimitedSearch} for the
 	 *         problem definition
 	 */
 	public static <A, S, N extends Node<A, S, N>> DepthLimitedSearch<A, S, N> createDepthLimitedSearch(
