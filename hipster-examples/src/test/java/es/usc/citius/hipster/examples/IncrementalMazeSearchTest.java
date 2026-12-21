@@ -81,6 +81,40 @@ public class IncrementalMazeSearchTest {
     }
 
     @Test
+    public void testDStarLiteAgent() {
+        String[][] mazes = {Mazes.exampleMaze1, Mazes.testMaze2, Mazes.testMaze3, Mazes.testMaze4, Mazes.testMaze5};
+        for (String[] m : mazes) {
+            Maze2D world = new Maze2D(m);
+            IncrementalMazeSearchExample.AgentRun run = IncrementalMazeSearchExample.dStarLiteAgent(world);
+            assertTrue(run.reachedGoal);
+            assertValidPath(world, run.walked);
+            // It cannot be shorter than the shortest path knowing the walls
+            assertTrue(run.cost >= dijkstra(world) - 1e-6);
+            assertTrue(run.searches >= 1);
+        }
+    }
+
+    @Test
+    public void testDStarLiteAgentWithoutWayToTheGoal() {
+        Maze2D world = new Maze2D(new String[]{
+                "        ",
+                "  S  XXX",
+                "     X G",
+                "     XXX"});
+        IncrementalMazeSearchExample.AgentRun run = IncrementalMazeSearchExample.dStarLiteAgent(world);
+        assertTrue(!run.reachedGoal);
+        assertValidPathFromStart(world, run.walked);
+    }
+
+    private static void assertValidPathFromStart(Maze2D maze, List<Point> path) {
+        assertEquals(maze.getInitialLoc(), path.get(0));
+        for (int i = 1; i < path.size(); i++) {
+            assertTrue(maze.isFree(path.get(i)));
+            assertTrue(maze.validLocationsFrom(path.get(i - 1)).contains(path.get(i)));
+        }
+    }
+
+    @Test
     public void testMainRuns() {
         // Prints the mazes; it must not fail
         IncrementalMazeSearchExample.main(new String[0]);

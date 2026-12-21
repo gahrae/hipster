@@ -234,6 +234,32 @@ public final class Hipster {
 	}
 
 	/**
+	 * Instantiates a D* Lite algorithm, an incremental search for an agent that moves
+	 * towards the goal while the costs of the transitions change (see
+	 * {@link es.usc.citius.hipster.algorithm.DStarLite.Iterator#moveTo} and
+	 * {@link es.usc.citius.hipster.algorithm.DStarLite.Iterator#addTransitionsChanged}).
+	 * The components must define the goal and the predecessor function.
+	 *
+	 * @param components
+	 *            search components with the initial state, the goal, the
+	 *            transition functions and the costs
+	 * @param heuristic
+	 *            estimation of the cost between two states, or null to use 0
+	 * @param <A>
+	 *            type of the actions
+	 * @param <S>
+	 *            type of the states
+	 * @param <C>
+	 *            type of the cost
+	 * @return instance of {@link es.usc.citius.hipster.algorithm.DStarLite} for the
+	 *         search components.
+	 */
+	public static <A, S, C extends Comparable<C>> DStarLite<A, S, C> createDStarLite(
+			SearchComponents<A, S, C> components, DStarLite.Heuristic<S, C> heuristic) {
+		return new DStarLite<A, S, C>(components, heuristic);
+	}
+
+	/**
 	 * Instantiates a greedy best-first search given a problem definition. Nodes are
 	 * expanded in order of their heuristic estimate only, so the problem must define
 	 * a heuristic. The path found is not guaranteed to be the cheapest one.

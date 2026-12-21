@@ -17,6 +17,7 @@
 package es.usc.citius.hipster.examples;
 
 import es.usc.citius.hipster.algorithm.Algorithm;
+import es.usc.citius.hipster.algorithm.DStarLite;
 import es.usc.citius.hipster.algorithm.Hipster;
 import es.usc.citius.hipster.algorithm.LPAStar;
 import es.usc.citius.hipster.model.Transition;
@@ -36,9 +37,13 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * Example of the incremental search algorithms in a maze where obstacles appear. LPA*
- * (Lifelong Planning A*) finds a path, then some cells of the path are blocked and it
- * finds a new path reusing the previous search, expanding fewer cells than a new search.
+ * Example of the incremental search algorithms in a maze where obstacles appear:
+ * <ul>
+ * <li>LPA* (Lifelong Planning A*) finds a path, then some cells of the path are blocked and
+ * it finds a new path reusing the previous search, expanding fewer cells than a new search.</li>
+ * <li>D* Lite guides an agent that does not know where the walls are: it only sees the cells
+ * around it, and finds a new path from where it is each time it finds a wall in its way.</li>
+ * </ul>
  * The moves of the maze do not change: moving into or out of an occupied cell costs
  * infinity, so blocking a cell only changes the costs of the moves next to it.
  */
@@ -170,6 +175,79 @@ public class IncrementalMazeSearchExample {
         return result;
     }
 
+    /**
+     * Result of the D* Lite example.
+     */
+    public static class AgentRun {
+        public List<Point> walked = new ArrayList<Point>();
+        public double cost = 0;
+        public int searches = 0;
+        public int expanded = 0;
+        public boolean reachedGoal = false;
+    }
+
+    /**
+     * Distance between cells as D* Lite heuristic.
+     */
+    public static final DStarLite.Heuristic<Point, Double> DISTANCE = new DStarLite.Heuristic<Point, Double>() {
+        @Override
+        public Double estimate(Point from, Point to) {
+            return distance(from, to);
+        }
+    };
+
+    /**
+     * Moves an agent from the start to the goal of a maze with D* Lite. The agent does not
+     * know where the walls are: it sees the cells around it, and when it finds a wall the
+     * algorithm finds a new path from where it is.
+     *
+     * @param world maze with the walls
+     * @return cells walked by the agent and number of searches
+     */
+    public static AgentRun dStarLiteAgent(Maze2D world) {
+        AgentRun run = new AgentRun();
+        // The map of the agent: the same maze without walls
+        Maze2D known = new Maze2D(world.toStringArray());
+        for (Point p : known.getMazePoints()) {
+            if (!known.isFree(p)) known.removeObstacle(p);
+        }
+        Point current = world.getInitialLoc();
+        run.walked.add(current);
+        DStarLite<Void, Point, Double>.Iterator it =
+                Hipster.createDStarLite(components(known, current), DISTANCE).iterator();
+        boolean changed = true;
+        while (!current.equals(world.getGoalLoc())) {
+            // Look around
+            for (Point n : neighbours(known, current)) {
+                if (!world.isFree(n) && known.isFree(n)) {
+                    known.putObstacle(n);
+                    it.addTransitionsChanged(transitionsOf(known, n));
+                    changed = true;
+                }
+            }
+            while (it.hasNext()) {
+                it.next();
+            }
+            if (changed) {
+                run.searches++;
+                changed = false;
+            }
+            run.expanded += it.getExpanded();
+            WeightedNode<Void, Point, Double> plan = it.getGoalNode();
+            if (plan == null) {
+                // No way to the goal
+                return run;
+            }
+            Point next = Algorithm.recoverStatePath(plan).get(1);
+            run.cost += distance(current, next);
+            current = next;
+            run.walked.add(current);
+            it.moveTo(current);
+        }
+        run.reachedGoal = true;
+        return run;
+    }
+
     private static String draw(Maze2D maze, WeightedNode<Void, Point, Double> node) {
         return node == null ? "No path\n" : maze.getStringMazeFilled(Algorithm.recoverStatePath(node), '.');
     }
@@ -183,5 +261,11 @@ public class IncrementalMazeSearchExample {
         System.out.println("LPA*: path after blocking " + r.obstacles.size() + " cells (cost " + r.secondPath.getCost()
                 + ", " + r.secondExpanded + " cells expanded; a new search expands " + r.fromScratchExpanded + ")");
         System.out.println(draw(maze, r.secondPath));
+
+        Maze2D world = new Maze2D(Mazes.exampleMaze1);
+        AgentRun run = dStarLiteAgent(world);
+        System.out.println("D* Lite: path walked by an agent that finds the walls on its way (cost " + run.cost
+                + ", " + run.searches + " searches after finding walls, " + run.expanded + " cells expanded in total)");
+        System.out.println(world.getStringMazeFilled(run.walked, '.'));
     }
 }

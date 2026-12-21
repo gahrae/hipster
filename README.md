@@ -36,6 +36,7 @@ The current version of the library comes with some very well-known and wide used
         * ARA*: Anytime Repairing A*.
         * AD star (AD*): Anytime Dynamic A*.
         * LPA*: Lifelong Planning A*.
+        * D* Lite.
     * Local search:
         * Hill-Climbing.
         * Enforced-Hill-Climbing.
@@ -171,8 +172,9 @@ number of paths. They still need many more steps than the other algorithms (IDA*
 distinct path cost), so they are best run without realtime printing. RBFS and SMA* use little memory but expand the
 same cells many times, so they only finish in small mazes (like maze 6).
 
-The visualizer shows the first search of the incremental algorithms. To see how they replan when obstacles appear, run
-the console example `IncrementalMazeSearchExample`:
+The visualizer shows the first search of the incremental algorithms (LPA* and D* Lite). To see how they replan when
+obstacles appear, run the console example `IncrementalMazeSearchExample`; in it, D* Lite guides an agent that only
+finds the walls when it is next to them:
 
 ```
 mvn -pl hipster-examples exec:java -Dexec.mainClass=es.usc.citius.hipster.examples.IncrementalMazeSearchExample
