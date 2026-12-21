@@ -75,8 +75,8 @@ public final class Hipster {
 	}
 
 	/**
-	 * Instantiates a Dijkstra algorithm (A* algorithm with no heuristic
-	 * function) given a problem definition.
+	 * Instantiates a Dijkstra algorithm given a problem definition. Nodes are
+	 * expanded in order of cost; the heuristic of the problem, if any, is ignored.
 	 *
 	 * @param components
 	 *            search problem definition with the components of the algorithm
@@ -88,15 +88,12 @@ public final class Hipster {
 	 *            type of the cost
 	 * @param <N>
 	 *            type of the nodes
-	 * @return instance of {@link es.usc.citius.hipster.algorithm.AStar} for the
-	 *         problem definition, using no heuristic.
+	 * @return instance of {@link es.usc.citius.hipster.algorithm.Dijkstra} for the
+	 *         problem definition, ignoring any heuristic.
 	 */
-	public static <A, S, C extends Comparable<C>, N extends HeuristicNode<A, S, C, N>> AStar<A, S, C, N> createDijkstra(
+	public static <A, S, C extends Comparable<C>, N extends HeuristicNode<A, S, C, N>> Dijkstra<A, S, C, N> createDijkstra(
 			SearchProblem<A, S, N> components) {
-		// TODO: There is no difference with AStar. Actually if the NodeExpander
-		// uses heuristics, this "Dijkstra" impl works as the AStar. This should
-		// be changed!
-		return new AStar<A, S, C, N>(components.getInitialNode(), components.getExpander());
+		return new Dijkstra<A, S, C, N>(components.getInitialNode(), components.getExpander());
 	}
 
 	/**

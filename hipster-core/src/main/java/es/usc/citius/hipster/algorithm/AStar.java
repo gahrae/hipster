@@ -45,6 +45,9 @@ public class AStar<A,S,C extends Comparable<C>,N extends HeuristicNode<A,S,C,N>>
 
     protected final N initialNode;
     protected final NodeExpander<A,S,N> expander;
+    // Order used to select the next node to expand and to compare two nodes with
+    // the same state. If null, nodes are compared by score (cost + heuristic).
+    protected final Comparator<N> comparator;
 
     /**
      * Default constructor for ADStarForward. Requires the initial state, the successor function to generate
@@ -54,8 +57,34 @@ public class AStar<A,S,C extends Comparable<C>,N extends HeuristicNode<A,S,C,N>>
      * @param expander function to obtain (expand) a node to obtain the successor nodes.
      */
     public AStar(N initialNode, NodeExpander<A,S,N> expander) {
+        this(initialNode, expander, null);
+    }
+
+    /**
+     * Creates the search with a custom order for the nodes. The comparator is used both
+     * to select the next node to expand and to decide whether a new path to a state
+     * improves the one already found. This is how variants such as Dijkstra's algorithm
+     * (order by cost, ignoring the heuristic) reuse this implementation.
+     *
+     * @param initialNode the initial node (which contains the initial state of the search).
+     * @param expander function to obtain (expand) a node to obtain the successor nodes.
+     * @param comparator order of the nodes, or null to order them by score (cost + heuristic).
+     */
+    protected AStar(N initialNode, NodeExpander<A,S,N> expander, Comparator<N> comparator) {
         this.initialNode = initialNode;
         this.expander = expander;
+        this.comparator = comparator;
+    }
+
+    /**
+     * Compares two nodes using the comparator of the algorithm, or their scores if
+     * there is no comparator.
+     */
+    protected int compare(N a, N b) {
+        if (comparator == null) {
+            return a.getScore().compareTo(b.getScore());
+        }
+        return comparator.compare(a, b);
     }
 
     @Override
@@ -74,7 +103,7 @@ public class AStar<A,S,C extends Comparable<C>,N extends HeuristicNode<A,S,C,N>>
         protected Iterator() {
             open = new HashMap<S, N>();
             closed = new HashMap<S, N>();
-            queue = new PriorityQueue<N>();
+            queue = (comparator == null) ? new PriorityQueue<N>() : new PriorityQueue<N>(11, comparator);
             queue.add(initialNode);
             open.put(initialNode.state(), initialNode);
         }
@@ -113,7 +142,7 @@ public class AStar<A,S,C extends Comparable<C>,N extends HeuristicNode<A,S,C,N>>
             for(N successorNode : expander.expand(current)){
                 N successorOpen = open.get(successorNode.state());
                 if (successorOpen != null) {
-                    if (successorOpen.getScore().compareTo(successorNode.getScore()) <= 0) {
+                    if (compare(successorOpen, successorNode) <= 0) {
                         // Keep analyzing the other movements, discard this movement
                         continue;
                     }
@@ -122,7 +151,7 @@ public class AStar<A,S,C extends Comparable<C>,N extends HeuristicNode<A,S,C,N>>
                 N successorClose = closed.get(successorNode.state());
                 if (successorClose != null) {
                     // Check if this path improves the cost of a closed neighbor.
-                    if (successorClose.getScore().compareTo(successorNode.getScore()) <= 0) {
+                    if (compare(successorClose, successorNode) <= 0) {
                         continue;
                     }
                 }
