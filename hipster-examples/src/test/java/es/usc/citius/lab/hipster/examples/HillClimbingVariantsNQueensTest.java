@@ -62,6 +62,19 @@ public class HillClimbingVariantsNQueensTest {
     }
 
     @Test
+    public void testTabuSearchSolvesEightQueens() {
+        Random random = new Random(5);
+        int solved = 0;
+        for (int i = 0; i < 10; i++) {
+            NQueens initial = randomBoard(8, random);
+            WeightedNode<Void, NQueens, Double> last =
+                    EightQueensHillClimbingVariantsExample.solveWithTabuSearch(initial, 10, 2000);
+            if (last.state().attackedQueens() == 0) solved++;
+        }
+        assertEquals(10, solved);
+    }
+
+    @Test
     public void testRandomRestartSolvesEightQueens() {
         Random random = new Random(3);
         for (int i = 0; i < 5; i++) {

@@ -36,6 +36,7 @@ The current version of the library comes with some very well-known and wide used
         * Enforced-Hill-Climbing.
         * Stochastic, First-Choice and Random-Restart Hill-Climbing.
         * Simulated Annealing.
+        * Tabu Search.
     * Multiobjective search
         * Multiobjective LS algorithm. Original paper: Martins, E. D. Q. V., & Santos, J. L. E. (1999). *"The labeling algorithm for the multiobjective shortest path problem"*. <i>Departamento de Matematica, Universidade de Coimbra, Portugal, Tech. Rep. TR-99/005</i> ([see an example](https://github.com/citiususc/hipster/wiki/Multiobjective-Search-with-Hipster-and-TinkerPop-Blueprints))
 * 3rd party adapters:

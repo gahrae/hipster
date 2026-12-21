@@ -35,13 +35,15 @@ import java.util.Random;
 import java.util.Set;
 
 /**
- * Example that solves the 8-Queens problem with three variants of hill climbing:
- * stochastic, first-choice and random-restart. The score of a state is the number of
+ * Example that solves the 8-Queens problem with three variants of hill climbing
+ * (stochastic, first-choice and random-restart) and with tabu search. The score of a state is the number of
  * attacked queens, so a solution has score 0.
  *
  * Stochastic and first-choice hill climbing often get stuck in a local minimum (a board
  * where no single move reduces the number of attacked queens). Random-restart hill climbing
  * starts again from a new random board when that happens, and almost always finds a solution.
+ * Tabu search escapes local minima by moving to the best board not visited recently, even
+ * if it is worse.
  */
 public class EightQueensHillClimbingVariantsExample {
 
@@ -126,6 +128,19 @@ public class EightQueensHillClimbingVariantsExample {
                 }).getGoalNode();
     }
 
+    /**
+     * Solves the problem with tabu search, stopping at the first solution found.
+     */
+    public static WeightedNode<Void, NQueens, Double> solveWithTabuSearch(NQueens initial, int tenure, int maxIterations) {
+        return Hipster.createTabuSearch(problem(initial), tenure, maxIterations)
+                .search(new Predicate<WeightedNode<Void, NQueens, Double>>() {
+                    @Override
+                    public boolean apply(WeightedNode<Void, NQueens, Double> node) {
+                        return node.getScore() == 0d;
+                    }
+                }).getGoalNode();
+    }
+
     public static void main(String[] args) {
         final int size = 8;
         Random random = new Random();
@@ -146,5 +161,9 @@ public class EightQueensHillClimbingVariantsExample {
         WeightedNode<Void, NQueens, Double> restart = solveWithRandomRestarts(size, random, 100);
         System.out.println("Random-restart hill climbing stopped with " + restart.state().attackedQueens()
                 + " attacked queens:" + restart.state());
+
+        WeightedNode<Void, NQueens, Double> tabu = solveWithTabuSearch(initial, 10, 1000);
+        System.out.println("Tabu search stopped with " + tabu.state().attackedQueens()
+                + " attacked queens:" + tabu.state());
     }
 }

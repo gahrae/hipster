@@ -20,6 +20,7 @@ import es.usc.citius.hipster.algorithm.localsearch.AnnealingSearch;
 import es.usc.citius.hipster.algorithm.localsearch.HillClimbing;
 import es.usc.citius.hipster.algorithm.localsearch.RandomRestartHillClimbing;
 import es.usc.citius.hipster.algorithm.localsearch.StochasticHillClimbing;
+import es.usc.citius.hipster.algorithm.localsearch.TabuSearch;
 import es.usc.citius.hipster.algorithm.localsearch.AnnealingSearch.AcceptanceProbability;
 import es.usc.citius.hipster.algorithm.localsearch.AnnealingSearch.SuccessorFinder;
 import es.usc.citius.hipster.model.CostNode;
@@ -513,6 +514,33 @@ public final class Hipster {
 	public static <A, S, C extends Comparable<C>, N extends HeuristicNode<A, S, C, N>> RandomRestartHillClimbing<A, S, C, N> createRandomRestartHillClimbing(
 			RandomRestartHillClimbing.ProblemGenerator<A, S, N> generator, int maxRestarts) {
 		return new RandomRestartHillClimbing<A, S, C, N>(generator, maxRestarts);
+	}
+
+	/**
+	 * Instantiates a tabu search algorithm given a problem definition. It moves to
+	 * the best successor that is not among the last {@code tenure} states visited,
+	 * even if it is worse, for at most {@code maxIterations} nodes.
+	 *
+	 * @param components
+	 *            search problem definition with the components of the algorithm
+	 * @param tenure
+	 *            number of recent states that are tabu, including the current one
+	 * @param maxIterations
+	 *            maximum number of nodes returned
+	 * @param <A>
+	 *            type of the actions
+	 * @param <S>
+	 *            type of the states
+	 * @param <C>
+	 *            type of the cost
+	 * @param <N>
+	 *            type of the nodes
+	 * @return instance of
+	 *         {@link es.usc.citius.hipster.algorithm.localsearch.TabuSearch}
+	 */
+	public static <A, S, C extends Comparable<C>, N extends HeuristicNode<A, S, C, N>> TabuSearch<A, S, C, N> createTabuSearch(
+			SearchProblem<A, S, N> components, int tenure, int maxIterations) {
+		return new TabuSearch<A, S, C, N>(components.getInitialNode(), components.getExpander(), tenure, maxIterations);
 	}
 
 	/**
