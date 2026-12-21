@@ -97,6 +97,30 @@ public final class Hipster {
 	}
 
 	/**
+	 * Instantiates a greedy best-first search given a problem definition. Nodes are
+	 * expanded in order of their heuristic estimate only, so the problem must define
+	 * a heuristic. The path found is not guaranteed to be the cheapest one.
+	 *
+	 * @param components
+	 *            search problem definition with the components of the algorithm
+	 * @param <A>
+	 *            type of the actions
+	 * @param <S>
+	 *            type of the states
+	 * @param <C>
+	 *            type of the cost
+	 * @param <N>
+	 *            type of the nodes
+	 * @return instance of
+	 *         {@link es.usc.citius.hipster.algorithm.GreedyBestFirstSearch} for
+	 *         the problem definition.
+	 */
+	public static <A, S, C extends Comparable<C>, N extends HeuristicNode<A, S, C, N>> GreedyBestFirstSearch<A, S, C, N> createGreedyBestFirstSearch(
+			SearchProblem<A, S, N> components) {
+		return new GreedyBestFirstSearch<A, S, C, N>(components.getInitialNode(), components.getExpander());
+	}
+
+	/**
 	 * Instantiates a uniform-cost search (UCS) given a problem definition. Uniform-cost
 	 * search is the name used in Artificial Intelligence for Dijkstra's algorithm when
 	 * it starts from a single node and only adds nodes to the queue as they are reached,

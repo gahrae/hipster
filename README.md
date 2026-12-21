@@ -25,6 +25,7 @@ The current version of the library comes with some very well-known and wide used
         * Dijkstra's algorithm, also known as Uniform-Cost Search (UCS).
         * Bellman-Ford.
     * Informed search:
+        * Greedy Best-First Search.
         * A star (A*).
         * IDA star (IDA*), Iterative Deepening A*.
         * AD star (AD*): Anytime Dynamic A*.

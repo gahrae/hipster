@@ -376,7 +376,8 @@ public class ASCIIMazeVisualizer {
             "Dijkstra (Uniform-Cost Search)",
             "A*",
             "IDA*",
-            "Iterative Deepening DFS (IDDFS, fewest steps, slow)"
+            "Iterative Deepening DFS (IDDFS, fewest steps, slow)",
+            "Greedy Best-First Search (non-optimal)"
     };
 
     private Iterator<? extends Node<?, Point, ?>> createAlgorithm(Maze2D maze) {
@@ -411,6 +412,9 @@ public class ASCIIMazeVisualizer {
             case 6:
                 // Pruning revisited states avoids exploring the exponential number of paths in the grid
                 iterator = Hipster.createIterativeDeepeningSearch(buildProblem(maze, false), Integer.MAX_VALUE, true).iterator();
+                break;
+            case 7:
+                iterator = Hipster.createGreedyBestFirstSearch(buildProblem(maze, true)).iterator();
                 break;
             default:
                 throw new IllegalStateException("Invalid algorithm");
