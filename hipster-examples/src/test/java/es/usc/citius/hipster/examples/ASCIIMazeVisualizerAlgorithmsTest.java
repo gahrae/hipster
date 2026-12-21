@@ -43,7 +43,7 @@ public class ASCIIMazeVisualizerAlgorithmsTest {
     private static final int DIJKSTRA = 3;
     // Algorithms that must find the path with the lowest cost
     // (for anytime algorithms, the last solution)
-    private static final List<Integer> OPTIMAL_COST = Arrays.asList(2, 3, 4, 5, 10, 11, 12, 13);
+    private static final List<Integer> OPTIMAL_COST = Arrays.asList(2, 3, 4, 5, 10, 11, 12, 13, 14);
     // Algorithms that must find the path with the fewest steps
     private static final List<Integer> FEWEST_STEPS = Arrays.asList(1, 6);
     // Weighted A*: cost at most ASCIIMazeVisualizer.WEIGHTED_ASTAR_WEIGHT times the optimal

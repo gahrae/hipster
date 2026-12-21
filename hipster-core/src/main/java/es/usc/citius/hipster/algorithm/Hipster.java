@@ -212,6 +212,28 @@ public final class Hipster {
 	}
 
 	/**
+	 * Instantiates a LPA* (Lifelong Planning A*) algorithm, an incremental version of
+	 * A* that reuses the previous search when the costs of the transitions change
+	 * (see {@link es.usc.citius.hipster.algorithm.LPAStar.Iterator#addTransitionsChanged}).
+	 * The components must define the goal and the predecessor function.
+	 *
+	 * @param components
+	 *            search components with the initial state, the goal, the
+	 *            transition functions, the costs and the heuristic
+	 * @param <A>
+	 *            type of the actions
+	 * @param <S>
+	 *            type of the states
+	 * @param <C>
+	 *            type of the cost
+	 * @return instance of {@link es.usc.citius.hipster.algorithm.LPAStar} for the
+	 *         search components.
+	 */
+	public static <A, S, C extends Comparable<C>> LPAStar<A, S, C> createLPAStar(SearchComponents<A, S, C> components) {
+		return new LPAStar<A, S, C>(components);
+	}
+
+	/**
 	 * Instantiates a greedy best-first search given a problem definition. Nodes are
 	 * expanded in order of their heuristic estimate only, so the problem must define
 	 * a heuristic. The path found is not guaranteed to be the cheapest one.

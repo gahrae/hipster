@@ -413,7 +413,8 @@ public class ASCIIMazeVisualizer {
             "Bidirectional Dijkstra",
             "ARA* (anytime: improves the solution until optimal)",
             "RBFS (low memory; only for small mazes like 6)",
-            "SMA* (300 nodes of memory; only for small mazes like 6)"
+            "SMA* (300 nodes of memory; only for small mazes like 6)",
+            "LPA* (first search; see IncrementalMazeSearchExample)"
     };
 
     /**
@@ -502,6 +503,9 @@ public class ASCIIMazeVisualizer {
                 break;
             case 13:
                 iterator = Hipster.createSMAStar(buildProblem(maze, true), SMASTAR_MEMORY).iterator();
+                break;
+            case 14:
+                iterator = Hipster.createLPAStar(buildComponents(maze, true)).iterator();
                 break;
             default:
                 throw new IllegalStateException("Invalid algorithm");
