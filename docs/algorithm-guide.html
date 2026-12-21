@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which Hipster4j algorithm should I use?</title>
+<meta name="description" content="Answer a few questions about your problem and get a recommended Hipster4j search algorithm, with the reasons and code to create it.">
+<style>
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #5b6475; --border: #dde1e8;
+  --accent: #2f5bd3; --accent-soft: #e8eefc; --accent-text: #ffffff; --warn: #8a5a00; --warn-soft: #fff4dd;
+  --good: #1f7a4d; --code-bg: #f1f3f7; --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 2px 8px rgba(16, 24, 40, .06);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12151c; --card: #1b2029; --text: #e7eaf0; --muted: #a3acbd; --border: #2e3542;
+    --accent: #7d9cf5; --accent-soft: #232c45; --accent-text: #0d1120; --warn: #f0c36a; --warn-soft: #2f2716;
+    --good: #6fd3a0; --code-bg: #141821; --shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, "Noto Sans", sans-serif;
+}
+a { color: var(--accent); }
+code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: .88em; }
+.wrap { max-width: 820px; margin: 0 auto; padding: 32px 20px 64px; }
+header h1 { margin: 0 0 6px; font-size: 1.75rem; line-height: 1.25; }
+header p { margin: 0; color: var(--muted); }
+.progress { height: 6px; background: var(--border); border-radius: 99px; overflow: hidden; margin: 24px 0; }
+.progress-bar { height: 100%; width: 0; background: var(--accent); transition: width .25s ease; }
+.card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 24px;
+  box-shadow: var(--shadow); margin-bottom: 18px;
+}
+.step { margin: 0 0 4px; color: var(--muted); font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; }
+h2 { margin: 0 0 8px; font-size: 1.35rem; line-height: 1.3; }
+h2:focus, h3:focus { outline: none; }
+h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+h4 { margin: 18px 0 8px; font-size: .98rem; }
+.help { margin: 0 0 4px; color: var(--muted); }
+.options { display: grid; gap: 10px; margin-top: 16px; }
+.option {
+  display: flex; gap: 14px; align-items: flex-start; width: 100%; text-align: left; cursor: pointer;
+  padding: 14px 16px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--card);
+  color: var(--text); font: inherit; transition: border-color .15s, background .15s, transform .05s;
+}
+.option:hover { border-color: var(--accent); background: var(--accent-soft); }
+.option:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.option:active { transform: scale(.995); }
+.option-key {
+  flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: .9rem;
+}
+.option-text { display: grid; gap: 2px; }
+.option-label { font-weight: 600; }
+.option-example { color: var(--muted); font-size: .92rem; }
+.hint { color: var(--muted); font-size: .85rem; margin: 14px 0 0; }
+.nav { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 18px; }
+button.primary, button.secondary {
+  font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 10px; cursor: pointer; border: 1.5px solid var(--accent);
+}
+button.primary { background: var(--accent); color: var(--accent-text); }
+button.secondary { background: transparent; color: var(--accent); }
+button.link { font: inherit; background: none; border: none; color: var(--accent); cursor: pointer; padding: 4px; text-decoration: underline; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.result-title { font-size: 1.6rem; }
+.eyebrow { display: block; font-size: .8rem; color: var(--good); text-transform: uppercase; letter-spacing: .08em; font-weight: 700; margin-bottom: 2px; }
+.alg-summary { margin: 4px 0 0; color: var(--muted); font-size: 1.02rem; }
+.card > h3:first-child { margin-top: 0; }
+.reasons, .cautions { margin: 0; padding-left: 22px; }
+.reasons li, .cautions li { margin: 6px 0; }
+.cautions { background: var(--warn-soft); border-radius: 10px; padding: 10px 14px 10px 34px; }
+.cautions li::marker { color: var(--warn); }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 16px 0 0; font-size: .95rem; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+.code-wrap { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.code-bar {
+  display: flex; justify-content: space-between; align-items: center; padding: 6px 8px 6px 14px;
+  background: var(--border); color: var(--muted); font-size: .8rem; font-weight: 600;
+}
+.copy {
+  font: inherit; font-size: .8rem; font-weight: 600; padding: 3px 10px; border-radius: 7px; cursor: pointer;
+  border: 1px solid var(--accent); background: var(--card); color: var(--accent);
+}
+.code { background: var(--code-bg); padding: 14px; overflow-x: auto; margin: 0; line-height: 1.45; }
+.small { font-size: .88rem; color: var(--muted); }
+.try { background: var(--accent-soft); border-radius: 10px; padding: 10px 14px; }
+.alt { border-top: 1px solid var(--border); padding: 10px 0; }
+.alt:first-of-type { border-top: none; }
+.alt summary { cursor: pointer; }
+.alt-body { padding: 4px 0 6px 18px; }
+.your-answers { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 20px; margin-bottom: 18px; }
+.your-answers summary { cursor: pointer; font-weight: 600; }
+.answers { margin: 10px 0 0; padding-left: 20px; }
+.answers li { margin: 8px 0; }
+.answers-q { display: block; color: var(--muted); font-size: .9rem; }
+.answers-a { font-weight: 600; margin-right: 6px; }
+.reference { margin-top: 36px; }
+.reference > summary { cursor: pointer; font-weight: 700; font-size: 1.1rem; }
+.table-wrap { overflow-x: auto; margin-top: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; background: var(--card); }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+thead th { background: var(--code-bg); }
+tr.group th { background: var(--accent-soft); color: var(--accent); font-size: .82rem; text-transform: uppercase; letter-spacing: .05em; }
+tbody th { white-space: nowrap; }
+footer { margin-top: 36px; color: var(--muted); font-size: .85rem; }
+@media (max-width: 560px) {
+  .card { padding: 18px; }
+  .facts { grid-template-columns: 1fr; }
+  .facts dt { margin-top: 6px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Which Hipster4j algorithm should I use?</h1>
+    <p>Answer a few questions about your problem. You’ll get a recommended algorithm, the reasons for it, and the code to create it.</p>
+  </header>
+
+  <div class="progress" id="progress" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <div class="progress-bar" id="progress-bar"></div>
+  </div>
+
+  <main id="view" aria-live="polite">
+    <noscript><p class="card">This guide needs JavaScript. The table below lists every algorithm.</p></noscript>
+  </main>
+
+  <details class="reference" id="table">
+    <summary>All algorithms at a glance</summary>
+  </details>
+
+  <footer>
+    <p>The recommendation comes from fixed rules written in this page: nothing is sent anywhere, and no AI is involved.
+    It is a starting point; when in doubt, try the suggested alternatives too.</p>
+    <p>Part of <a href="https://github.com/gahrae/hipster">Hipster4j</a>.</p>
+  </footer>
+</div>
+
+<script id="guide-logic">
+/* Decision rules of the guide. Pure functions with no access to the page, so they can be
+   tested on their own (AlgorithmGuideTest checks the factory methods and visualizer labels). */
+var Guide = (function () {
+  'use strict';
+
+  // Code to build the problem, shared by several snippets. They assume a graph
+  // HipsterGraph<String, Double> graph, a HeuristicFunction<String, Double> heuristic,
+  // and the states "A" (start) and "Z" (goal).
+  var PROBLEM_H = [
+    'SearchProblem<Double, String, WeightedNode<Double, String, Double>> problem =',
+    '        GraphSearchProblem.startingFrom("A").in(graph)',
+    '                .takeCostsFromEdges()',
+    '                .useHeuristicFunction(heuristic) // your estimate of the cost to the goal',
+    '                .build();'];
+  var PROBLEM = [
+    'SearchProblem<Double, String, WeightedNode<Double, String, Double>> problem =',
+    '        GraphSearchProblem.startingFrom("A").in(graph)',
+    '                .takeCostsFromEdges()',
+    '                .build();'];
+  var COMPONENTS_H = [
+    '// These algorithms need the goal and the predecessors of each state: components() gives both',
+    'SearchComponents<Double, String, Double> components =',
+    '        GraphSearchProblem.startingFrom("A").goalAt("Z").in(graph)',
+    '                .takeCostsFromEdges()',
+    '                .useHeuristicFunction(heuristic) // your estimate of the cost to the goal',
+    '                .components();'];
+  var COMPONENTS = [
+    '// These algorithms need the goal and the predecessors of each state: components() gives both',
+    'SearchComponents<Double, String, Double> components =',
+    '        GraphSearchProblem.startingFrom("A").goalAt("Z").in(graph)',
+    '                .takeCostsFromEdges()',
+    '                .components();'];
+  var LOCAL = [
+    '// States are candidate solutions, transitions are small changes to them, and the heuristic',
+    '// is the score to minimise (0 = solved). See EightQueensHillClimbingVariantsExample.',
+    'SearchProblem<Void, NQueens, WeightedNode<Void, NQueens, Double>> problem = ProblemBuilder.create()',
+    '        .initialState(randomBoard())',
+    '        .defineProblemWithoutActions()',
+    '        .useTransitionFunction(moveOneQueen)',
+    '        .useCostFunction(zeroCost)',
+    '        .useHeuristicFunction(attackedQueens)',
+    '        .build();'];
+
+  // A call can end with a comment ("create...(...) // note"), which goes on the line before it
+  function splitComment(call) {
+    var i = call.indexOf(' // ');
+    return i < 0 ? {call: call, comment: []} : {call: call.substring(0, i), comment: ['// ' + call.substring(i + 4)]};
+  }
+
+  function printPath(call) {
+    var c = splitComment(call);
+    return c.comment.concat(['WeightedNode<Double, String, Double> goal = ' + c.call + '.search("Z").getGoalNode();',
+      'System.out.println(Algorithm.recoverStatePath(goal) + ", cost " + goal.getCost());']);
+  }
+
+  function printLocal(call) {
+    var c = splitComment(call);
+    return ['// solved: a Predicate that is true when the score is 0'].concat(c.comment, [
+      'WeightedNode<Void, NQueens, Double> best = ' + c.call + '.search(solved).getGoalNode();',
+      'System.out.println(best.state() + ", score " + best.getScore());']);
+  }
+
+  // Hill climbing in Hipster does not stop by itself at a local optimum, so take a limited number of steps
+  function boundedLocal(call) {
+    return ['// Hipster’s hill climbing doesn’t stop by itself at a local optimum: limit the number of steps',
+      'Iterator<WeightedNode<Void, NQueens, Double>> it = ' + call + '.iterator();',
+      'WeightedNode<Void, NQueens, Double> best = it.next();',
+      'for (int step = 0; step < 1000 && it.hasNext() && best.getScore() > 0; step++) {',
+      '    WeightedNode<Void, NQueens, Double> node = it.next();',
+      '    if (node.getScore() < best.getScore()) best = node;',
+      '}',
+      'System.out.println(best.state() + ", score " + best.getScore());'];
+  }
+
+  function code(prefix, lines) {
+    return prefix.concat([''], lines).join('\n');
+  }
+
+  var ALGORITHMS = {
+    bfs: {
+      name: 'Breadth-First Search (BFS)',
+      factory: 'createBreadthFirstSearch',
+      summary: 'Explores the states in order of number of steps from the start, so it finds the path with the fewest steps.',
+      optimal: 'Fewest steps (cheapest only if all steps cost the same)', heuristic: 'Not used', memory: 'High: keeps every visited state',
+      visualizer: 'Breadth First Search (BFS, non-optimal)',
+      link: 'https://en.wikipedia.org/wiki/Breadth-first_search',
+      code: code(PROBLEM, printPath('Hipster.createBreadthFirstSearch(problem)'))
+    },
+    dfs: {
+      name: 'Depth-First Search (DFS)',
+      factory: 'createDepthFirstSearch',
+      summary: 'Follows one path as deep as it can before backtracking. Uses little memory, but the path found can be long.',
+      optimal: 'No', heuristic: 'Not used', memory: 'Low: the current path',
+      visualizer: 'Depth First Search (DFS, non-optimal)',
+      link: 'https://en.wikipedia.org/wiki/Depth-first_search',
+      code: code(PROBLEM, printPath('Hipster.createDepthFirstSearch(problem)'))
+    },
+    dls: {
+      name: 'Depth-Limited Search (DLS)',
+      factory: 'createDepthLimitedSearch',
+      summary: 'Depth-first search that never goes deeper than a given number of steps.',
+      optimal: 'No', heuristic: 'Not used', memory: 'Low: the current path',
+      link: 'https://en.wikipedia.org/wiki/Iterative_deepening_depth-first_search',
+      code: code(PROBLEM, printPath('Hipster.createDepthLimitedSearch(problem, 20) // at most 20 steps'))
+    },
+    iddfs: {
+      name: 'Iterative Deepening DFS (IDDFS)',
+      factory: 'createIterativeDeepeningSearch',
+      summary: 'Runs depth-limited searches with limits 0, 1, 2, … so it finds the path with the fewest steps using little memory.',
+      optimal: 'Fewest steps (cheapest only if all steps cost the same)', heuristic: 'Not used', memory: 'Low: the current path',
+      visualizer: 'Iterative Deepening DFS (IDDFS, fewest steps, slow)',
+      link: 'https://en.wikipedia.org/wiki/Iterative_deepening_depth-first_search',
+      code: code(PROBLEM, printPath('Hipster.createIterativeDeepeningSearch(problem, 1000, true) // max depth, skip revisited states'))
+    },
+    dijkstra: {
+      name: 'Dijkstra (Uniform-Cost Search)',
+      factory: 'createDijkstra',
+      summary: 'Always expands the cheapest state found so far, so it finds the cheapest path when no cost is negative. Hipster.createUniformCostSearch creates the same algorithm.',
+      optimal: 'Yes', heuristic: 'Not used', memory: 'High: keeps every visited state',
+      visualizer: 'Dijkstra (Uniform-Cost Search)',
+      link: 'https://en.wikipedia.org/wiki/Dijkstra%27s_algorithm',
+      code: code(PROBLEM, printPath('Hipster.createDijkstra(problem)'))
+    },
+    bellmanford: {
+      name: 'Bellman-Ford',
+      factory: 'createBellmanFord',
+      summary: 'Finds the cheapest path even when some costs are negative, and detects negative cycles.',
+      optimal: 'Yes (also with negative costs)', heuristic: 'Not used', memory: 'High: keeps every visited state',
+      visualizer: 'Bellman Ford',
+      link: 'https://en.wikipedia.org/wiki/Bellman%E2%80%93Ford_algorithm',
+      code: code(PROBLEM, printPath('Hipster.createBellmanFord(problem)'))
+    },
+    bidirectional: {
+      name: 'Bidirectional search (bidirectional Dijkstra)',
+      factory: 'createBidirectionalSearch',
+      summary: 'Searches forwards from the start and backwards from the goal at the same time, and stops when they meet.',
+      optimal: 'Yes', heuristic: 'Not used', memory: 'High, but usually far fewer states than Dijkstra',
+      visualizer: 'Bidirectional Dijkstra',
+      link: 'https://en.wikipedia.org/wiki/Bidirectional_search',
+      code: code(COMPONENTS, printPath('Hipster.createBidirectionalSearch(components)'))
+    },
+    astar: {
+      name: 'A*',
+      factory: 'createAStar',
+      summary: 'Expands the state with the lowest cost so far plus estimated cost to the goal. The standard choice for shortest paths.',
+      optimal: 'Yes, if the estimate never overestimates', heuristic: 'Yes', memory: 'High: keeps every visited state',
+      visualizer: 'A*',
+      link: 'https://en.wikipedia.org/wiki/A*_search_algorithm',
+      code: code(PROBLEM_H, printPath('Hipster.createAStar(problem)'))
+    },
+    fringe: {
+      name: 'Fringe Search',
+      factory: 'createFringeSearch',
+      summary: 'Finds the same paths as A* with a growing cost limit instead of a sorted queue. Often faster than A* on grid maps.',
+      optimal: 'Yes, if the estimate never overestimates', heuristic: 'Yes', memory: 'High: keeps the best cost of every visited state',
+      visualizer: 'Fringe Search',
+      link: 'https://en.wikipedia.org/wiki/Fringe_search',
+      code: code(PROBLEM_H, printPath('Hipster.createFringeSearch(problem)'))
+    },
+    idastar: {
+      name: 'IDA* (Iterative Deepening A*)',
+      factory: 'createIDAStar',
+      summary: 'Depth-first searches with a growing limit on cost plus estimate. Finds the cheapest path keeping only the current path in memory.',
+      optimal: 'Yes, if the estimate never overestimates', heuristic: 'Yes', memory: 'Low: the current path',
+      visualizer: 'IDA* (slow in mazes: untick realtime printing)',
+      link: 'https://en.wikipedia.org/wiki/Iterative_deepening_A*',
+      code: code(PROBLEM_H, printPath('Hipster.createIDAStar(problem, true) // true: skip states already reached more cheaply'))
+    },
+    rbfs: {
+      name: 'RBFS (Recursive Best-First Search)',
+      factory: 'createRecursiveBestFirstSearch',
+      summary: 'Works like A* but only keeps the current path and its siblings, remembering the best cost of the branches it leaves.',
+      optimal: 'Yes, if the estimate never overestimates', heuristic: 'Yes (or 0)', memory: 'Low: the current path and its siblings',
+      visualizer: 'RBFS (low memory; only for small mazes like 6)',
+      link: 'https://en.wikipedia.org/wiki/Recursive_best-first_search',
+      code: code(PROBLEM_H, printPath('Hipster.createRecursiveBestFirstSearch(problem)'))
+    },
+    sma: {
+      name: 'SMA* (Simplified Memory-Bounded A*)',
+      factory: 'createSMAStar',
+      summary: 'Works like A* until a memory limit, then forgets the least promising states (remembering their best cost).',
+      optimal: 'Yes, if the path fits in the memory limit', heuristic: 'Yes', memory: 'Fixed: a number of nodes you choose',
+      visualizer: 'SMA* (300 nodes of memory; only for small mazes like 6)',
+      link: 'https://en.wikipedia.org/wiki/SMA*',
+      code: code(PROBLEM_H, printPath('Hipster.createSMAStar(problem, 100000) // at most 100000 nodes in memory'))
+    },
+    greedy: {
+      name: 'Greedy Best-First Search',
+      factory: 'createGreedyBestFirstSearch',
+      summary: 'Always expands the state that looks closest to the goal by the estimate alone. Very fast, but the path can be expensive.',
+      optimal: 'No', heuristic: 'Yes', memory: 'High: keeps every visited state',
+      visualizer: 'Greedy Best-First Search (non-optimal)',
+      link: 'https://en.wikipedia.org/wiki/Best-first_search',
+      code: code(PROBLEM_H, printPath('Hipster.createGreedyBestFirstSearch(problem)'))
+    },
+    weighted: {
+      name: 'Weighted A*',
+      factory: 'createWeightedAStar',
+      summary: 'A* with the estimate multiplied by a weight w > 1: faster, and the path costs at most w times the cheapest.',
+      optimal: 'At most w times the best cost', heuristic: 'Yes', memory: 'High: keeps every visited state',
+      visualizer: 'Weighted A* (weight 2, cost at most 2x optimal)',
+      link: 'https://en.wikipedia.org/wiki/A*_search_algorithm#Bounded_relaxation',
+      code: code(PROBLEM_H, printPath('Hipster.createWeightedAStar(problem, 2.0) // weight: at most 2x the best cost'))
+    },
+    beam: {
+      name: 'Beam Search',
+      factory: 'createBeamSearch',
+      summary: 'Explores level by level but keeps only the best few states of each level (the beam), by the estimate.',
+      optimal: 'No (it can even miss existing paths)', heuristic: 'Yes', memory: 'Fixed by the beam width',
+      visualizer: 'Beam Search (width 10, non-optimal)',
+      link: 'https://en.wikipedia.org/wiki/Beam_search',
+      code: code(PROBLEM_H, printPath('Hipster.createBeamSearch(problem, 100) // keep the best 100 states of each level'))
+    },
+    arastar: {
+      name: 'ARA* (Anytime Repairing A*)',
+      factory: 'createARAStar',
+      summary: 'Finds a path quickly with an inflated estimate, then keeps improving it (reusing previous work) until it is optimal.',
+      optimal: 'Improves until optimal', heuristic: 'Yes', memory: 'High: keeps every visited state',
+      visualizer: 'ARA* (anytime: improves the solution until optimal)',
+      link: 'https://papers.nips.cc/paper/2382-ara-anytime-a-with-provable-bounds-on-sub-optimality',
+      code: code(COMPONENTS_H, [
+        'ARAStar<Double, String, Double>.Iterator it =',
+        '        Hipster.createARAStar(components, 3.0, 0.5).iterator(); // first weight 3, then 2.5, 2, … 1',
+        'while (it.hasNext()) {',
+        '    it.next(); // stop the loop whenever you run out of time',
+        '}',
+        'for (WeightedNode<Double, String, Double> path : it.getSolutions()) {',
+        '    System.out.println(Algorithm.recoverStatePath(path) + ", cost " + path.getCost());',
+        '}'])
+    },
+    adstar: {
+      name: 'AD* (Anytime Dynamic A*)',
+      factory: 'createADStar',
+      summary: 'Combines ARA* (quick paths that improve over time) with replanning when costs change.',
+      optimal: 'Improves until optimal', heuristic: 'Yes', memory: 'High: keeps every visited state',
+      link: 'https://www.cs.cmu.edu/~maxim/files/dlite_icra02.pdf',
+      code: code(COMPONENTS_H, [
+        'System.out.println(Hipster.createADStar(components).search("Z"));',
+        '// Its iterator has addTransitionsChanged() to replan when costs change'])
+    },
+    lpa: {
+      name: 'LPA* (Lifelong Planning A*)',
+      factory: 'createLPAStar',
+      summary: 'An incremental A*: when costs change, it replans from the same start reusing the previous search.',
+      optimal: 'Yes, if the estimate never overestimates', heuristic: 'Optional', memory: 'High: keeps every visited state',
+      visualizer: 'LPA* (first search; see IncrementalMazeSearchExample)',
+      link: 'https://en.wikipedia.org/wiki/Lifelong_Planning_A*',
+      code: code(COMPONENTS_H, [
+        'LPAStar<Double, String, Double>.Iterator it = Hipster.createLPAStar(components).iterator();',
+        'while (it.hasNext()) it.next();',
+        'WeightedNode<Double, String, Double> plan = it.getGoalNode(); // null if the goal is unreachable',
+        '',
+        '// Later, when some costs change (the cost function must return the new ones):',
+        'it.addTransitionsChanged(changedTransitions);',
+        'while (it.hasNext()) it.next();',
+        'plan = it.getGoalNode();'])
+    },
+    dstarlite: {
+      name: 'D* Lite',
+      factory: 'createDStarLite',
+      summary: 'Incremental search for a moving agent: it searches backwards from the goal, so it can replan cheaply as the agent moves and finds changes.',
+      optimal: 'Yes, if the estimate never overestimates', heuristic: 'Optional (between two states)', memory: 'High: keeps every visited state',
+      visualizer: 'D* Lite (first search, backwards; see IncrementalMazeSearchExample)',
+      link: 'https://en.wikipedia.org/wiki/D*#D*_Lite',
+      code: code(COMPONENTS, [
+        '// null: no estimate. Otherwise a DStarLite.Heuristic that estimates the cost between two states',
+        'DStarLite<Double, String, Double>.Iterator it = Hipster.createDStarLite(components, null).iterator();',
+        'while (it.hasNext()) it.next();',
+        'WeightedNode<Double, String, Double> plan = it.getGoalNode(); // from the agent to the goal',
+        '',
+        '// The agent takes one step and sees some changes, then plans again:',
+        'it.moveTo(Algorithm.recoverStatePath(plan).get(1));',
+        'it.addTransitionsChanged(changedTransitions);',
+        'while (it.hasNext()) it.next();',
+        'plan = it.getGoalNode();'])
+    },
+    hillclimbing: {
+      name: 'Hill Climbing',
+      factory: 'createHillClimbing',
+      summary: 'Moves to the best neighbouring solution until none is better. Simple and fast, but it stops at the first local optimum.',
+      optimal: 'No (local optimum)', heuristic: 'The score to minimise', memory: 'Low',
+      link: 'https://en.wikipedia.org/wiki/Hill_climbing',
+      code: code(LOCAL, boundedLocal('Hipster.createHillClimbing(problem, false)'))
+    },
+    enforced: {
+      name: 'Enforced Hill Climbing',
+      factory: 'createHillClimbing',
+      summary: 'Hill climbing that, when no neighbour is better, searches breadth-first for any better solution further away.',
+      optimal: 'No', heuristic: 'The score to minimise', memory: 'Low to medium',
+      link: 'https://en.wikipedia.org/wiki/Hill_climbing',
+      code: code(LOCAL, boundedLocal('Hipster.createHillClimbing(problem, true)'))
+    },
+    stochastic: {
+      name: 'Stochastic Hill Climbing',
+      factory: 'createStochasticHillClimbing',
+      summary: 'Moves to a random neighbour among the better ones, instead of always the best.',
+      optimal: 'No (local optimum)', heuristic: 'The score to minimise', memory: 'Low',
+      link: 'https://en.wikipedia.org/wiki/Stochastic_hill_climbing',
+      code: code(LOCAL, printLocal('Hipster.createStochasticHillClimbing(problem, new Random())'))
+    },
+    firstchoice: {
+      name: 'First-Choice Hill Climbing',
+      factory: 'createFirstChoiceHillClimbing',
+      summary: 'Tries random neighbours and moves to the first one that is better, without checking them all.',
+      optimal: 'No (local optimum)', heuristic: 'The score to minimise', memory: 'Low',
+      link: 'https://en.wikipedia.org/wiki/Hill_climbing',
+      code: code(LOCAL, printLocal('Hipster.createFirstChoiceHillClimbing(problem, new Random())'))
+    },
+    randomrestart: {
+      name: 'Random-Restart Hill Climbing',
+      factory: 'createRandomRestartHillClimbing',
+      summary: 'Runs hill climbing again from new random solutions until one is good enough, keeping the best.',
+      optimal: 'No, but very effective in practice', heuristic: 'The score to minimise', memory: 'Low',
+      link: 'https://en.wikipedia.org/wiki/Hill_climbing#Variants',
+      code: code(LOCAL, [
+        'RandomRestartHillClimbing.ProblemGenerator<Void, NQueens, WeightedNode<Void, NQueens, Double>> generator =',
+        '        new RandomRestartHillClimbing.ProblemGenerator<Void, NQueens, WeightedNode<Void, NQueens, Double>>() {',
+        '            @Override',
+        '            public SearchProblem<Void, NQueens, WeightedNode<Void, NQueens, Double>> generate() {',
+        '                return problemFrom(randomBoard()); // the problem above, from a new random solution',
+        '            }',
+        '        };'].concat(printLocal('Hipster.createRandomRestartHillClimbing(generator, 50) // at most 50 restarts')))
+    },
+    tabu: {
+      name: 'Tabu Search',
+      factory: 'createTabuSearch',
+      summary: 'Always moves to the best neighbour, even if it is worse, but forbids recently visited solutions, so it walks out of local optima.',
+      optimal: 'No, but escapes local optima', heuristic: 'The score to minimise', memory: 'Low: the recent solutions',
+      link: 'https://en.wikipedia.org/wiki/Tabu_search',
+      code: code(LOCAL, printLocal('Hipster.createTabuSearch(problem, 10, 1000) // tenure 10, at most 1000 moves'))
+    },
+    annealing: {
+      name: 'Simulated Annealing',
+      factory: 'createAnnealingSearch',
+      summary: 'Tries random neighbours and sometimes accepts worse ones: often at first, less as it cools down. This lets it escape local optima.',
+      optimal: 'No, but escapes local optima', heuristic: 'The score to minimise', memory: 'Low',
+      link: 'https://en.wikipedia.org/wiki/Simulated_annealing',
+      code: code(LOCAL, printLocal('Hipster.createAnnealingSearch(problem, null, null, null, null) // null: default cooling schedule'))
+    },
+    multiobjective: {
+      name: 'Multiobjective LS',
+      factory: 'createMultiobjectiveLS',
+      summary: 'Finds every path that no other path beats on all the costs at once (the Pareto set).',
+      optimal: 'All Pareto-optimal paths', heuristic: 'Not used', memory: 'High',
+      link: 'https://github.com/citiususc/hipster/wiki/Multiobjective-Search-with-Hipster-and-TinkerPop-Blueprints',
+      code: [
+        '// The costs are a type that holds all the objectives (for example time and distance)',
+        '// and compares them by dominance. See BlueprintsGraphMultiobjectiveSearch in hipster-examples.',
+        'System.out.println(Hipster.createMultiobjectiveLS(problem).search("Z"));'].join('\n')
+    }
+  };
+
+  var QUESTIONS = [
+    {
+      id: 'goal',
+      text: 'What do you need the search to find?',
+      options: [
+        {value: 'path', label: 'A sequence of steps from a start to a goal', example: 'A route on a map, the moves that solve a puzzle, a path through a maze'},
+        {value: 'solution', label: 'A good final solution; the steps to reach it don’t matter', example: 'Placing 8 queens on a chessboard, a timetable, a configuration'},
+        {value: 'multi', label: 'Routes that balance several costs at once', example: 'The fastest, the shortest and the cheapest routes, and the trade-offs between them'}
+      ]
+    },
+    {
+      id: 'changes',
+      when: function (a) { return a.goal === 'path'; },
+      text: 'Will the problem change after you have a plan?',
+      options: [
+        {value: 'static', label: 'No, it stays the same', example: 'Solving a puzzle, a route on a fixed map'},
+        {value: 'costs', label: 'Yes: costs or obstacles change, and I plan again from the same start', example: 'Traffic changes the travel times; a road closes'},
+        {value: 'agent', label: 'Yes: something moves along the plan and discovers changes on the way', example: 'A robot or game character that finds obstacles as it goes'}
+      ]
+    },
+    {
+      id: 'costs',
+      when: function (a) { return a.goal === 'path'; },
+      text: 'How much does each step cost?',
+      options: [
+        {value: 'equal', label: 'All steps cost the same', example: 'You only care about the number of moves'},
+        {value: 'positive', label: 'Steps have different costs, none negative', example: 'Distances, travel times, prices'},
+        {value: 'negative', label: 'Some steps have negative costs', example: 'Rewards, refunds, gains'}
+      ]
+    },
+    {
+      id: 'quality',
+      when: function (a) { return a.goal === 'path' && a.changes === 'static' && a.costs !== 'negative'; },
+      text: 'How good must the path be?',
+      options: [
+        {value: 'optimal', label: 'The cheapest path, guaranteed', example: 'Correctness matters more than speed'},
+        {value: 'fast', label: 'A good path, quickly; it doesn’t have to be the cheapest', example: 'Games, interactive tools, very large problems'},
+        {value: 'anytime', label: 'A path quickly, then better ones while there is time', example: 'A planner with a deadline'}
+      ]
+    },
+    {
+      id: 'heuristic',
+      when: function (a) { return a.goal === 'path' && a.costs !== 'negative'; },
+      text: 'Can you estimate the remaining cost from any state to the goal?',
+      help: 'This estimate is called a heuristic. It guides the search towards the goal, so a good one saves a lot of work.',
+      options: [
+        {value: 'admissible', label: 'Yes, and it never overestimates', example: 'Straight-line distance on a map; misplaced tiles in a puzzle'},
+        {value: 'rough', label: 'Yes, but it may overestimate sometimes', example: 'A rule of thumb, a learned guess'},
+        {value: 'none', label: 'No', example: 'There is no sensible way to guess how far the goal is'}
+      ]
+    },
+    {
+      id: 'memory',
+      when: function (a) {
+        return a.goal === 'path' && a.changes === 'static' && a.costs !== 'negative' &&
+          !(a.quality === 'anytime' && a.heuristic !== 'none');
+      },
+      text: 'Can every state the search visits fit in memory?',
+      options: [
+        {value: 'plenty', label: 'Yes', example: 'Maps, mazes and graphs with up to millions of states'},
+        {value: 'tight', label: 'No: I need an algorithm that uses little memory', example: 'Puzzles with billions of states, very deep searches'}
+      ]
+    },
+    {
+      id: 'backward',
+      when: function (a) {
+        if (a.goal !== 'path' || a.changes !== 'static' || a.costs === 'negative') return false;
+        if (a.memory !== 'plenty' || a.heuristic === 'admissible') return false;
+        var quality = effectiveQuality(a);
+        return quality === 'optimal' || (quality === 'fast' && a.heuristic === 'none');
+      },
+      text: 'Do you know the exact goal state, and can you find the states that lead into any state?',
+      help: 'Then the search can also run backwards from the goal and meet in the middle.',
+      options: [
+        {value: 'yes', label: 'Yes', example: 'A graph where you know the incoming edges (any undirected graph)'},
+        {value: 'no', label: 'No', example: 'The goal is a condition (“the puzzle is solved”), or moves can’t be reversed'}
+      ]
+    },
+    {
+      id: 'traps',
+      when: function (a) { return a.goal === 'solution'; },
+      text: 'Can a solution be better than all its small changes, yet not be the best?',
+      help: 'These traps are called local optima: a search that only takes improving steps gets stuck in them.',
+      options: [
+        {value: 'no', label: 'No, or rarely', example: 'Improving step by step leads to the best solution'},
+        {value: 'yes', label: 'Yes', example: 'N-Queens, scheduling, most combinatorial problems'},
+        {value: 'unsure', label: 'I don’t know', example: 'The guide will assume there are traps'}
+      ]
+    },
+    {
+      id: 'neighbours',
+      when: function (a) { return a.goal === 'solution'; },
+      text: 'How many small changes (neighbours) does each solution have?',
+      options: [
+        {value: 'few', label: 'Few: checking them all is cheap', example: 'Tens or hundreds'},
+        {value: 'many', label: 'Many: checking them all each step is too slow', example: 'Thousands or more, or expensive to score'}
+      ]
+    },
+    {
+      id: 'restart',
+      when: function (a) { return a.goal === 'solution' && a.traps !== 'no'; },
+      text: 'Can you create a new random solution cheaply?',
+      options: [
+        {value: 'yes', label: 'Yes', example: 'Place the queens at random'},
+        {value: 'no', label: 'No', example: 'Building a valid solution is hard, or you must improve a given one'}
+      ]
+    }
+  ];
+
+  // Without an estimate there is nothing to make anytime paths with
+  function effectiveQuality(a) {
+    return a.quality === 'anytime' && a.heuristic === 'none' ? 'optimal' : a.quality;
+  }
+
+  function question(id) {
+    for (var i = 0; i < QUESTIONS.length; i++) {
+      if (QUESTIONS[i].id === id) return QUESTIONS[i];
+    }
+    return null;
+  }
+
+  /** Questions that apply to the answers given (in order). */
+  function applicable(answers) {
+    var result = [];
+    for (var i = 0; i < QUESTIONS.length; i++) {
+      var q = QUESTIONS[i];
+      if (!q.when || q.when(answers)) result.push(q);
+    }
+    return result;
+  }
+
+  /** Next question to ask, or null when there is enough to recommend. */
+  function nextQuestion(answers) {
+    var qs = applicable(answers);
+    for (var i = 0; i < qs.length; i++) {
+      if (answers[qs[i].id] === undefined) return qs[i];
+    }
+    return null;
+  }
+
+  /** Recommendation for complete answers: {primary, reasons, cautions, alternatives: [{id, why}]}. */
+  function recommend(a) {
+    var r = {primary: null, reasons: [], cautions: [], alternatives: []};
+    function pick(id) { r.primary = id; }
+    function why(text) { r.reasons.push(text); }
+    function careful(text) { r.cautions.push(text); }
+    function alt(id, text) { r.alternatives.push({id: id, why: text}); }
+
+    if (a.goal === 'multi') {
+      pick('multiobjective');
+      why('With several costs there is usually no single best route: one is faster, another shorter. Multiobjective LS finds every route that no other route beats on all the costs at once.');
+      careful('The costs must be a type that holds all the objectives and compares them by dominance; see the BlueprintsGraphMultiobjectiveSearch example.');
+      careful('The number of such routes can grow quickly with the number of objectives.');
+      alt('dijkstra', 'if you can combine the costs into one (for example a weighted sum)');
+      return r;
+    }
+
+    if (a.goal === 'solution') {
+      careful('Local search returns a good solution, not a path, and it may not find the best one. Give it a goal test (for example “score is 0”) so it stops as soon as it finds a solution.');
+      if (a.traps === 'no') {
+        if (a.neighbours === 'few') {
+          pick('hillclimbing');
+          why('Improving step by step leads to the best solution, so the simplest local search is enough.');
+          careful('Hipster’s Hill Climbing doesn’t stop by itself when no neighbour is better: limit the number of steps, as in the code below.');
+          why('Checking all the neighbours is cheap, so Hill Climbing can always take the best one.');
+          alt('enforced', 'if it stops on flat areas where no neighbour is better');
+          alt('firstchoice', 'if checking all the neighbours becomes slow');
+        } else {
+          pick('firstchoice');
+          why('Improving step by step leads to the best solution, so a simple local search is enough.');
+          why('Each solution has many neighbours, so First-Choice Hill Climbing moves to the first better one it finds instead of checking them all.');
+          alt('stochastic', 'to choose at random among all the better neighbours');
+          alt('hillclimbing', 'if checking all the neighbours is affordable after all');
+        }
+        return r;
+      }
+      if (a.traps === 'unsure') {
+        careful('You weren’t sure about traps (local optima), so this assumes there are some. Most real problems have them.');
+      }
+      if (a.restart === 'yes') {
+        pick('randomrestart');
+        why('Plain hill climbing gets stuck in traps (local optima). Starting again from new random solutions is a simple and very effective way out.');
+        why('You can create random solutions cheaply, which is all it needs.');
+        alt('annealing', 'escapes traps without restarting');
+        alt('tabu', 'escapes traps by forbidding recent solutions');
+      } else if (a.neighbours === 'few') {
+        pick('tabu');
+        why('There are traps (local optima) and you can’t restart cheaply. Tabu Search moves to the best neighbour even when it is worse, and forbids recently visited solutions, so it walks out of the trap.');
+        why('Checking all the neighbours is cheap, and Tabu Search does that every step.');
+        careful('Tune the tenure (how many recent solutions are forbidden) and the maximum number of moves.');
+        alt('annealing', 'if checking all the neighbours becomes slow');
+        alt('enforced', 'a simpler option if the traps are mostly flat areas');
+      } else {
+        pick('annealing');
+        why('There are traps (local optima) and you can’t restart cheaply. Simulated Annealing sometimes accepts worse solutions, which lets it climb out of traps.');
+        why('It only scores one random neighbour at a time, which suits problems with many neighbours.');
+        careful('Results depend on the cooling schedule; the defaults (null parameters) are a good start.');
+        alt('tabu', 'if checking all the neighbours is affordable');
+        alt('stochastic', 'simpler, but it stops at the first trap');
+      }
+      return r;
+    }
+
+    // A path from a start to a goal
+    if (a.costs === 'negative') {
+      pick('bellmanford');
+      why('Some steps have negative costs. Dijkstra, A* and the algorithms based on them assume a path never gets cheaper by going further, so they can give wrong answers. Bellman-Ford handles negative costs.');
+      why('It also detects negative cycles (loops that lower the cost forever) and reports them with a NegativeCycleException.');
+      if (a.changes !== 'static') {
+        careful('The incremental algorithms (LPA*, D* Lite, AD*) don’t support negative costs: run Bellman-Ford again after each change.');
+      }
+      careful('It is much slower than Dijkstra on large problems.');
+      alt('dijkstra', 'much faster, if you can make all the costs zero or positive');
+      return r;
+    }
+
+    if (a.changes === 'costs' || a.changes === 'agent') {
+      if (a.changes === 'costs') {
+        pick('lpa');
+        why('The costs change and you plan again from the same start. LPA* reuses the previous search and only re-examines the states affected by the changes, instead of starting over.');
+      } else {
+        pick('dstarlite');
+        why('An agent moves along the plan and discovers changes. D* Lite searches backwards from the goal, so when the agent moves or finds a change it only repairs the part of the search that is affected.');
+        why('It is the usual choice for robots and game characters in unknown or changing terrain.');
+      }
+      if (a.heuristic === 'admissible') {
+        why(a.changes === 'costs' ? 'Your estimate guides it like A*, so each search explores less.'
+          : 'Your estimate guides it like A*. Give it as a function of two states (from the agent to another state); it must never overestimate.');
+      } else if (a.heuristic === 'rough') {
+        careful('With an estimate that may overestimate, the path may not be the cheapest. Pass no estimate to keep the guarantee.');
+      } else {
+        why('It works without an estimate too; it just explores more.');
+      }
+      careful('It needs the goal state and the predecessors of each state: build SearchComponents (GraphSearchProblem … components() does it for a graph).');
+      careful(a.changes === 'costs'
+        ? 'When costs change, tell it which transitions changed with addTransitionsChanged(), then run its iterator again.'
+        : 'When the agent moves call moveTo(), and when it sees changes call addTransitionsChanged(); then run its iterator again.');
+      if (a.changes === 'costs') {
+        alt('dstarlite', 'if the start moves (an agent following the plan)');
+      } else {
+        alt('lpa', 'if the start never moves');
+      }
+      alt('adstar', 'if you also want quick, not yet optimal plans that improve while there is time');
+      return r;
+    }
+
+    // A fixed problem with costs that are zero or positive
+    var h = a.heuristic;
+    var quality = a.quality;
+    if (quality === 'anytime') {
+      if (h !== 'none') {
+        pick('arastar');
+        why('You want a path quickly and better ones while there is time. ARA* first trusts your estimate a lot (a fast path that costs at most a few times the best), then less and less, until the path is the cheapest.');
+        why('Each improved path reuses the work done for the previous one.');
+        if (h === 'rough') {
+          careful('The limits on the cost of each path only hold if your estimate never overestimates; with a rough one, the last path may not be the cheapest.');
+        }
+        careful('It needs the goal state: build SearchComponents. Stop its iterator when you run out of time and take the last of getSolutions().');
+        alt('weighted', 'if one fixed trade-off between speed and cost is enough');
+        alt('adstar', 'if the costs can also change while you plan');
+        return r;
+      }
+      careful('Anytime algorithms get their quick first paths from an estimate of the remaining cost. Without one, the best plan is to find the cheapest path directly.');
+      quality = 'optimal';
+    }
+
+    if (quality === 'optimal') {
+      if (h === 'admissible') {
+        if (a.memory === 'plenty') {
+          pick('astar');
+          why('You need the cheapest path and have an estimate that never overestimates: A* is guaranteed to find the cheapest path, and a good estimate makes it explore far less than Dijkstra.');
+          why('Every visited state fits in memory, which A* needs.');
+          alt('fringe', 'finds the same paths and is often faster on grid maps');
+          alt('idastar', 'if memory turns out to be a problem');
+        } else if (a.costs === 'equal') {
+          pick('idastar');
+          why('You need the cheapest path with little memory. IDA* only keeps the current path, repeating depth-first searches with a growing limit on cost plus estimate.');
+          why('All steps cost the same, so the limit grows in a few big jumps and little work is repeated. It is the classic choice for puzzles like the 15-puzzle.');
+          careful('If many paths lead to the same state (like in grids), use createIDAStar(problem, true) to skip states already reached more cheaply.');
+          alt('rbfs', 'repeats less work when step costs vary');
+          alt('sma', 'uses a fixed amount of memory that you choose, to repeat less work');
+        } else {
+          pick('rbfs');
+          why('You need the cheapest path with little memory. RBFS works like A* but only keeps the current path and its siblings, remembering the best cost of the branches it leaves.');
+          why('With varied step costs, IDA* would need very many iterations (one per distinct cost limit); RBFS avoids that.');
+          careful('It explores some states many times, and gets slow where many paths lead to the same state (like grids).');
+          alt('sma', 'uses a fixed amount of memory that you choose, to repeat less work');
+          alt('idastar', 'simplest, best when step costs take few different values');
+        }
+        return r;
+      }
+      if (h === 'rough') {
+        careful('Your estimate may overestimate, so A* could miss the cheapest path with it; this recommendation doesn’t use it. Choose “a good path, quickly” to use it for speed instead.');
+      }
+      if (a.memory === 'plenty') {
+        if (a.backward === 'yes') {
+          pick('bidirectional');
+          why('You know the goal and can step backwards from it, so searching from both ends and meeting in the middle explores far fewer states than a search from the start only.');
+          why('It finds the cheapest path (it is two Dijkstra searches).');
+          careful('It needs SearchComponents with the goal and a predecessor function.');
+          alt(a.costs === 'equal' ? 'bfs' : 'dijkstra', 'simpler, searching from the start only');
+          alt('astar', 'if you can write an estimate that never overestimates');
+        } else if (a.costs === 'equal') {
+          pick('bfs');
+          why('All steps cost the same, so the path with the fewest steps is the cheapest. Breadth-First Search finds it by exploring level by level.');
+          alt('dijkstra', 'if steps start to have different costs');
+          alt('astar', 'if you can write an estimate that never overestimates');
+        } else {
+          pick('dijkstra');
+          why('Steps have different costs (none negative) and there is no reliable estimate. Dijkstra always expands the cheapest state found so far, so it finds the cheapest path.');
+          alt('astar', 'add an estimate that never overestimates and it explores much less');
+          alt('bidirectional', 'if you know the goal state and can find predecessors');
+        }
+      } else if (a.costs === 'equal') {
+        pick('iddfs');
+        why('All steps cost the same and memory is tight. IDDFS repeats depth-limited searches with a growing limit, so it finds the path with the fewest steps (the cheapest here) keeping only the current path in memory.');
+        careful('Use createIterativeDeepeningSearch(problem, maxDepth, true) when many paths lead to the same state.');
+        alt('dls', 'if you know the most steps a solution can take');
+        alt('bfs', 'faster, if the states fit in memory after all');
+      } else {
+        pick('rbfs');
+        why('You need the cheapest path with little memory and no estimate. RBFS without a heuristic (an estimate of 0) finds the cheapest path keeping only the current path and its siblings in memory.');
+        careful('Without an estimate it explores many states again and again; it is slow on large problems.');
+        alt('sma', 'uses a fixed amount of memory that you choose, to repeat less work');
+        alt('dijkstra', 'much faster, if the states fit in memory after all');
+      }
+      return r;
+    }
+
+    // A good path, quickly
+    if (h === 'admissible' || h === 'rough') {
+      if (a.memory === 'tight') {
+        pick('beam');
+        why('You want a path quickly with little memory. Beam Search keeps only the best few states of each level, judged by your estimate, so memory is fixed by the beam width.');
+        careful('It can miss paths, even when one exists, if the right state drops out of the beam. Increase the width if it fails.');
+        alt('greedy', 'faster when memory allows it');
+        alt('idastar', 'if you need the cheapest path with little memory');
+      } else if (h === 'admissible') {
+        pick('weighted');
+        why('You want a good path quickly. Weighted A* multiplies your estimate by a weight w > 1, so it heads for the goal more eagerly and explores less than A*.');
+        why('Because your estimate never overestimates, the path costs at most w times the cheapest (with w = 2, at most twice).');
+        alt('greedy', 'even faster, with no limit on the cost of the path');
+        alt('arastar', 'to keep improving the path while there is time');
+        alt('astar', 'if you need the cheapest path after all');
+      } else {
+        pick('greedy');
+        why('You want a path quickly and have an estimate, even if rough. Greedy Best-First always expands the state that looks closest to the goal, which is usually very fast.');
+        careful('The path can be much more expensive than the cheapest.');
+        alt('weighted', 'balances speed and cost (without a guarantee, as the estimate may overestimate)');
+        alt('beam', 'if memory is limited');
+      }
+      return r;
+    }
+
+    // A good path quickly, without an estimate
+    if (a.memory === 'tight') {
+      pick('dfs');
+      why('You need any path, with little memory and no estimate. Depth-First Search follows one path as deep as it can, keeping only that path in memory.');
+      careful('It can go very deep (forever, in infinite problems), and the path found is often long. Depth-Limited Search sets a maximum depth.');
+      alt('dls', 'if you know the most steps a solution can take');
+      alt('iddfs', 'finds the path with fewest steps, still with little memory');
+      return r;
+    }
+    if (a.backward === 'yes') {
+      pick('bidirectional');
+      why('Without an estimate there is no way to steer towards the goal, but searching from both ends and meeting in the middle explores far fewer states.');
+      why('It even finds the cheapest path.');
+      careful('It needs SearchComponents with the goal and a predecessor function.');
+      alt(a.costs === 'equal' ? 'bfs' : 'dijkstra', 'simpler, searching from the start only');
+      alt('greedy', 'if you can write even a rough estimate');
+    } else if (a.costs === 'equal') {
+      pick('bfs');
+      why('All steps cost the same, so Breadth-First Search finds the path with the fewest steps, which is also the cheapest. Without an estimate, nothing is much faster.');
+      alt('dfs', 'uses less memory, but the path can be much longer');
+      alt('greedy', 'if you can write even a rough estimate');
+    } else {
+      pick('dijkstra');
+      why('Without an estimate there is no way to steer towards the goal, so a quick search does about as much work as Dijkstra, which finds the cheapest path.');
+      alt('bfs', 'finds the path with the fewest steps (ignoring costs)');
+      alt('greedy', 'much faster if you can write even a rough estimate');
+    }
+    return r;
+  }
+
+  return {
+    ALGORITHMS: ALGORITHMS,
+    QUESTIONS: QUESTIONS,
+    question: question,
+    applicable: applicable,
+    nextQuestion: nextQuestion,
+    recommend: recommend
+  };
+})();
+
+if (typeof module !== 'undefined') {
+  module.exports = Guide;
+}
+</script>
+<script>
+(function () {
+  'use strict';
+  var G = Guide;
+  var answers = {};
+  var history = [];          // ids of the questions answered, in order
+  var view = document.getElementById('view');
+  var progress = document.getElementById('progress');
+  var progressBar = document.getElementById('progress-bar');
+
+  function el(tag, attrs, children) {
+    var node = document.createElement(tag);
+    if (attrs) {
+      for (var key in attrs) {
+        if (!attrs.hasOwnProperty(key)) continue;
+        if (key === 'text') node.textContent = attrs[key];
+        else if (key === 'onclick') node.addEventListener('click', attrs[key]);
+        else node.setAttribute(key, attrs[key]);
+      }
+    }
+    (children || []).forEach(function (child) {
+      if (child) node.appendChild(typeof child === 'string' ? document.createTextNode(child) : child);
+    });
+    return node;
+  }
+
+  // Answers are kept in the address (#goal=path&costs=equal) so a result can be shared or bookmarked
+  function saveHash() {
+    var parts = history.map(function (id) { return id + '=' + answers[id]; });
+    var url = window.location.pathname + window.location.search + (parts.length ? '#' + parts.join('&') : '');
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState(null, '', url);
+    }
+  }
+
+  function loadHash() {
+    answers = {};
+    history = [];
+    var hash = window.location.hash.replace(/^#/, '');
+    if (!hash) return;
+    var given = {};
+    hash.split('&').forEach(function (part) {
+      var kv = part.split('=');
+      if (kv.length === 2) given[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1]);
+    });
+    // Replay the answers in order, keeping only valid ones
+    var q;
+    while ((q = G.nextQuestion(answers)) !== null) {
+      var value = given[q.id];
+      var valid = q.options.some(function (o) { return o.value === value; });
+      if (!valid) break;
+      answers[q.id] = value;
+      history.push(q.id);
+    }
+  }
+
+  function answer(id, value) {
+    // Changing an answer discards the later ones
+    var index = history.indexOf(id);
+    if (index >= 0) {
+      history.slice(index).forEach(function (later) { delete answers[later]; });
+      history = history.slice(0, index);
+    }
+    answers[id] = value;
+    history.push(id);
+    saveHash();
+    render(true);
+  }
+
+  function back() {
+    var last = history.pop();
+    if (last) delete answers[last];
+    saveHash();
+    render(true);
+  }
+
+  function restart() {
+    answers = {};
+    history = [];
+    saveHash();
+    render(true);
+  }
+
+  function goTo(id) {
+    var index = history.indexOf(id);
+    if (index < 0) return;
+    history.slice(index).forEach(function (later) { delete answers[later]; });
+    history = history.slice(0, index);
+    saveHash();
+    render(true);
+  }
+
+  function optionLabel(id, value) {
+    var q = G.question(id);
+    for (var i = 0; i < q.options.length; i++) {
+      if (q.options[i].value === value) return q.options[i].label;
+    }
+    return value;
+  }
+
+  // Estimated number of questions: the ones answered plus the ones that apply now
+  function updateProgress(done) {
+    var total = Math.max(G.applicable(answers).length, history.length);
+    var ratio = done ? 1 : history.length / (total + 1);
+    progressBar.style.width = Math.round(ratio * 100) + '%';
+    progress.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
+  }
+
+  function summary() {
+    if (!history.length) return null;
+    var list = el('ol', {'class': 'answers'});
+    history.forEach(function (id) {
+      var q = G.question(id);
+      list.appendChild(el('li', null, [
+        el('span', {'class': 'answers-q', text: q.text}),
+        el('span', {'class': 'answers-a', text: optionLabel(id, answers[id])}),
+        el('button', {'class': 'link', type: 'button', text: 'Change', 'aria-label': 'Change the answer to: ' + q.text,
+          onclick: function () { goTo(id); }})
+      ]));
+    });
+    return el('details', {'class': 'your-answers'}, [el('summary', {text: 'Your answers (' + history.length + ')'}), list]);
+  }
+
+  function renderQuestion(q, focus) {
+    updateProgress(false);
+    var number = history.length + 1;
+    var options = el('div', {'class': 'options', role: 'list'});
+    q.options.forEach(function (o, i) {
+      options.appendChild(el('button', {'class': 'option', type: 'button', role: 'listitem',
+        'data-key': String(i + 1), onclick: function () { answer(q.id, o.value); }}, [
+        el('span', {'class': 'option-key', 'aria-hidden': 'true', text: String(i + 1)}),
+        el('span', {'class': 'option-text'}, [
+          el('span', {'class': 'option-label', text: o.label}),
+          el('span', {'class': 'option-example', text: o.example})
+        ])
+      ]));
+    });
+    var heading = el('h2', {id: 'question-title', tabindex: '-1', text: q.text});
+    var nav = el('div', {'class': 'nav'}, [
+      history.length ? el('button', {'class': 'secondary', type: 'button', text: '← Back', onclick: back}) : null,
+      history.length ? el('button', {'class': 'link', type: 'button', text: 'Start over', onclick: restart}) : null
+    ]);
+    var card = el('section', {'class': 'card', 'aria-labelledby': 'question-title'}, [
+      el('p', {'class': 'step', text: 'Question ' + number}),
+      heading,
+      q.help ? el('p', {'class': 'help', text: q.help}) : null,
+      options,
+      el('p', {'class': 'hint', text: 'Tip: press 1, 2 or 3 to choose, Backspace to go back.'}),
+      nav
+    ]);
+    view.innerHTML = '';
+    view.appendChild(card);
+    var s = summary();
+    if (s) view.appendChild(s);
+    if (focus) heading.focus();
+  }
+
+  function codeBlock(text) {
+    var pre = el('pre', {'class': 'code'}, [el('code', {text: text})]);
+    var button = el('button', {'class': 'copy', type: 'button', text: 'Copy', 'aria-label': 'Copy the code'});
+    button.addEventListener('click', function () {
+      copy(text, function (ok) {
+        button.textContent = ok ? 'Copied' : 'Select and copy';
+        setTimeout(function () { button.textContent = 'Copy'; }, 1500);
+      });
+    });
+    return el('div', {'class': 'code-wrap'}, [el('div', {'class': 'code-bar'}, [el('span', {text: 'Java'}), button]), pre]);
+  }
+
+  function copy(text, done) {
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallbackCopy(text)); });
+    } else {
+      done(fallbackCopy(text));
+    }
+  }
+
+  function fallbackCopy(text) {
+    var area = el('textarea', {'aria-hidden': 'true'});
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(area);
+    return ok;
+  }
+
+  function facts(alg) {
+    return el('dl', {'class': 'facts'}, [
+      el('dt', {text: 'Finds the cheapest path'}), el('dd', {text: alg.optimal}),
+      el('dt', {text: 'Uses an estimate (heuristic)'}), el('dd', {text: alg.heuristic}),
+      el('dt', {text: 'Memory'}), el('dd', {text: alg.memory})
+    ]);
+  }
+
+  function details(id, titleTag) {
+    var alg = G.ALGORITHMS[id];
+    var parts = [
+      el(titleTag, {'class': 'alg-name', text: alg.name}),
+      el('p', {'class': 'alg-summary', text: alg.summary}),
+      facts(alg),
+      el('h4', {text: 'How to create it'}),
+      codeBlock(alg.code),
+      el('p', {'class': 'small'}, ['Classes come from ', el('code', {text: 'es.usc.citius.hipster.algorithm'}), ', ',
+        el('code', {text: '.graph'}), ', ', el('code', {text: '.model'}), ' and ', el('code', {text: '.util'}),
+        '. Factory method: ', el('code', {text: 'Hipster.' + alg.factory + '(…)'}), '.'])
+    ];
+    if (alg.visualizer) {
+      parts.push(el('p', {'class': 'try'}, ['Watch it in the maze visualizer: choose ', el('strong', {text: alg.visualizer}),
+        '. ', el('a', {href: 'https://github.com/gahrae/hipster#maze-visualizer', target: '_blank', rel: 'noopener', text: 'How to launch it'}), '.']));
+    }
+    parts.push(el('p', {'class': 'small'}, [el('a', {href: alg.link, target: '_blank', rel: 'noopener', text: 'Read more about ' + alg.name + ' ↗'})]));
+    return parts;
+  }
+
+  function renderResult(focus) {
+    updateProgress(true);
+    var r = G.recommend(answers);
+    var alg = G.ALGORITHMS[r.primary];
+    var heading = el('h2', {id: 'result-title', tabindex: '-1', 'class': 'result-title'}, [
+      el('span', {'class': 'eyebrow', text: 'We recommend'}), alg.name]);
+    var info = details(r.primary, 'h3');
+    info.shift(); // the name is already the title
+    var card = el('section', {'class': 'card result', 'aria-labelledby': 'result-title'}, [heading, info.shift()]);
+    card.appendChild(el('h3', {text: 'Why'}));
+    card.appendChild(el('ul', {'class': 'reasons'}, r.reasons.map(function (t) { return el('li', {text: t}); })));
+    if (r.cautions.length) {
+      card.appendChild(el('h3', {text: 'Watch out'}));
+      card.appendChild(el('ul', {'class': 'cautions'}, r.cautions.map(function (t) { return el('li', {text: t}); })));
+    }
+    info.forEach(function (node) { card.appendChild(node); });
+
+    if (r.alternatives.length) {
+      var alts = el('section', {'class': 'card alternatives', 'aria-labelledby': 'alt-title'}, [
+        el('h3', {id: 'alt-title', text: 'Also consider'})]);
+      r.alternatives.forEach(function (a) {
+        var box = el('details', {'class': 'alt'}, [
+          el('summary', null, [el('strong', {text: G.ALGORITHMS[a.id].name}), ' — ' + a.why])
+        ]);
+        var body = el('div', {'class': 'alt-body'}, details(a.id, 'h4').slice(1));
+        box.appendChild(body);
+        alts.appendChild(box);
+      });
+    }
+
+    var nav = el('div', {'class': 'nav'}, [
+      el('button', {'class': 'secondary', type: 'button', text: '← Back', onclick: back}),
+      el('button', {'class': 'primary', type: 'button', text: 'Start over', onclick: restart}),
+      el('button', {'class': 'link', type: 'button', text: 'Copy a link to this result', onclick: function (e) {
+        var button = e.target;
+        copy(window.location.href, function (ok) {
+          button.textContent = ok ? 'Link copied' : 'Copy the address bar';
+          setTimeout(function () { button.textContent = 'Copy a link to this result'; }, 1500);
+        });
+      }})
+    ]);
+    view.innerHTML = '';
+    view.appendChild(card);
+    if (alts) view.appendChild(alts);
+    var s = summary();
+    if (s) {
+      s.open = true;
+      view.appendChild(s);
+    }
+    view.appendChild(nav);
+    if (focus) heading.focus();
+  }
+
+  function render(focus) {
+    var q = G.nextQuestion(answers);
+    if (q) renderQuestion(q, focus); else renderResult(focus);
+  }
+
+  function renderTable() {
+    var groups = [
+      ['Paths, no estimate', ['bfs', 'dfs', 'dls', 'iddfs', 'dijkstra', 'bidirectional', 'bellmanford']],
+      ['Paths, with an estimate', ['astar', 'fringe', 'greedy', 'weighted', 'beam', 'idastar', 'rbfs', 'sma']],
+      ['Paths that improve or change', ['arastar', 'adstar', 'lpa', 'dstarlite']],
+      ['Good solutions (local search)', ['hillclimbing', 'enforced', 'stochastic', 'firstchoice', 'randomrestart', 'tabu', 'annealing']],
+      ['Several costs at once', ['multiobjective']]
+    ];
+    var body = el('tbody');
+    groups.forEach(function (g) {
+      body.appendChild(el('tr', {'class': 'group'}, [el('th', {colspan: '5', scope: 'colgroup', text: g[0]})]));
+      g[1].forEach(function (id) {
+        var a = G.ALGORITHMS[id];
+        body.appendChild(el('tr', null, [
+          el('th', {scope: 'row'}, [el('a', {href: a.link, target: '_blank', rel: 'noopener', text: a.name})]),
+          el('td', {text: a.summary}),
+          el('td', {text: a.optimal}),
+          el('td', {text: a.heuristic}),
+          el('td', {text: a.memory})
+        ]));
+      });
+    });
+    var table = el('table', null, [
+      el('thead', null, [el('tr', null, [
+        el('th', {scope: 'col', text: 'Algorithm'}), el('th', {scope: 'col', text: 'What it does'}),
+        el('th', {scope: 'col', text: 'Cheapest path?'}), el('th', {scope: 'col', text: 'Estimate'}),
+        el('th', {scope: 'col', text: 'Memory'})])]),
+      body]);
+    document.getElementById('table').appendChild(el('div', {'class': 'table-wrap'}, [table]));
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    var tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (/^[1-9]$/.test(e.key)) {
+      var option = view.querySelector('.option[data-key="' + e.key + '"]');
+      if (option) { e.preventDefault(); option.click(); }
+    } else if (e.key === 'Backspace' && history.length) {
+      e.preventDefault();
+      back();
+    }
+  });
+
+  window.addEventListener('hashchange', function () {
+    loadHash();
+    render(false);
+  });
+
+  loadHash();
+  render(false);
+  renderTable();
+})();
+</script>
+</body>
+</html>
