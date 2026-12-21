@@ -420,6 +420,30 @@ public final class Hipster {
 	}
 
 	/**
+	 * Instantiates a RBFS (Recursive Best-First Search) algorithm given a problem
+	 * definition. Like A*, it finds the optimal path with an admissible heuristic,
+	 * but it only needs memory proportional to the depth of the search.
+	 *
+	 * @param components
+	 *            search problem definition with the components of the algorithm
+	 * @param <A>
+	 *            type of the actions
+	 * @param <S>
+	 *            type of the states
+	 * @param <C>
+	 *            type of the cost
+	 * @param <N>
+	 *            type of the nodes
+	 * @return instance of
+	 *         {@link es.usc.citius.hipster.algorithm.RecursiveBestFirstSearch}
+	 *         for the problem definition
+	 */
+	public static <A, S, C extends Comparable<C>, N extends HeuristicNode<A, S, C, N>> RecursiveBestFirstSearch<A, S, C, N> createRecursiveBestFirstSearch(
+			SearchProblem<A, S, N> components) {
+		return new RecursiveBestFirstSearch<A, S, C, N>(components.getInitialNode(), components.getExpander());
+	}
+
+	/**
 	 * Instantiates a IDA* algorithm given a problem definition.
 	 *
 	 * @param components

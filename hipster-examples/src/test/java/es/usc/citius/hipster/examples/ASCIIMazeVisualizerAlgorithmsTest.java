@@ -43,7 +43,7 @@ public class ASCIIMazeVisualizerAlgorithmsTest {
     private static final int DIJKSTRA = 3;
     // Algorithms that must find the path with the lowest cost
     // (for anytime algorithms, the last solution)
-    private static final List<Integer> OPTIMAL_COST = Arrays.asList(2, 3, 4, 5, 10, 11);
+    private static final List<Integer> OPTIMAL_COST = Arrays.asList(2, 3, 4, 5, 10, 11, 12);
     // Algorithms that must find the path with the fewest steps
     private static final List<Integer> FEWEST_STEPS = Arrays.asList(1, 6);
     // Weighted A*: cost at most ASCIIMazeVisualizer.WEIGHTED_ASTAR_WEIGHT times the optimal
@@ -79,6 +79,9 @@ public class ASCIIMazeVisualizerAlgorithmsTest {
             Node<?, Point, ?> dijkstra = solve(DIJKSTRA, maze);
             Node<?, Point, ?> bfs = solve(BFS, maze);
             for (int a = 0; a < ASCIIMazeVisualizer.ALGORITHMS.length; a++) {
+                if (ASCIIMazeVisualizer.SMALL_MAZES_ONLY.contains(a) && !ASCIIMazeVisualizer.SMALL_MAZES.contains(m)) {
+                    continue;
+                }
                 String name = ASCIIMazeVisualizer.ALGORITHMS[a] + " in maze " + (m + 1);
                 Node<?, Point, ?> goal = solve(a, maze);
                 assertNotNull(name + " did not reach the goal", goal);

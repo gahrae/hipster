@@ -199,7 +199,8 @@ public class ASCIIMazeVisualizer {
 
         // Default values
         for (int i = 0; i < MAZES.length; i++) {
-            comboMazes.addItem("Maze example " + (i + 1));
+            // The last maze is the small one
+            comboMazes.addItem("Maze example " + (i + 1) + (i == MAZES.length - 1 ? " (small)" : ""));
         }
 
         for (String algorithm : ALGORITHMS) {
@@ -376,8 +377,23 @@ public class ASCIIMazeVisualizer {
      * Mazes available in the visualizer, in the order of the maze selector.
      */
     static final String[][] MAZES = {
-            Mazes.exampleMaze1, Mazes.testMaze4, Mazes.testMaze3, Mazes.testMaze2, Mazes.testMaze5
+            Mazes.exampleMaze1, Mazes.testMaze4, Mazes.testMaze3, Mazes.testMaze2, Mazes.testMaze5,
+            // Small maze, for the algorithms that use little memory but expand nodes many times
+            new String[]{
+                    "XXXXXXXXXXXXXXXXXXX",
+                    "X        X        X",
+                    "X   S    X    G   X",
+                    "X        X        X",
+                    "X     XXXX        X",
+                    "X                 X",
+                    "X                 X",
+                    "XXXXXXXXXXXXXXXXXXX"}
     };
+
+    /**
+     * Mazes where the algorithms that only work in small mazes can be tried.
+     */
+    static final Set<Integer> SMALL_MAZES = new HashSet<Integer>(Arrays.asList(2, 5));
 
     /**
      * Names of the algorithms available in the visualizer, in the order used by
@@ -395,7 +411,8 @@ public class ASCIIMazeVisualizer {
             "Weighted A* (weight 2, cost at most 2x optimal)",
             "Beam Search (width 10, non-optimal)",
             "Bidirectional Dijkstra",
-            "ARA* (anytime: improves the solution until optimal)"
+            "ARA* (anytime: improves the solution until optimal)",
+            "RBFS (low memory; only for small mazes like 6)"
     };
 
     /**
@@ -418,6 +435,12 @@ public class ASCIIMazeVisualizer {
      * goal is reached the first time.
      */
     static final Set<Integer> ANYTIME = new HashSet<Integer>(Arrays.asList(11));
+
+    /**
+     * Algorithms that only finish in the small mazes ({@link #SMALL_MAZES}): they use little
+     * memory but expand the same nodes many times, which in large grids takes too long.
+     */
+    static final Set<Integer> SMALL_MAZES_ONLY = new HashSet<Integer>(Arrays.asList(12));
 
     private Iterator<? extends Node<?, Point, ?>> createAlgorithm(Maze2D maze) {
         return createAlgorithm(comboAlgorithm.getSelectedIndex(), maze);
@@ -467,6 +490,9 @@ public class ASCIIMazeVisualizer {
                 break;
             case 11:
                 iterator = Hipster.createARAStar(buildComponents(maze, true), ARASTAR_INITIAL_EPSILON, 0.5d).iterator();
+                break;
+            case 12:
+                iterator = Hipster.createRecursiveBestFirstSearch(buildProblem(maze, true)).iterator();
                 break;
             default:
                 throw new IllegalStateException("Invalid algorithm");
