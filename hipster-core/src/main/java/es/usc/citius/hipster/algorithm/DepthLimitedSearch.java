@@ -23,8 +23,10 @@ import es.usc.citius.hipster.model.function.NodeExpander;
 import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
 
@@ -52,6 +54,14 @@ import java.util.Set;
  * {@link #search(SearchListener)}.
  * </p>
  *
+ * <p>
+ * In graphs with many paths to the same states (such as grids), the number of paths grows
+ * exponentially with the depth. The optional pruning mode skips a state when it has already
+ * been reached at the same or a lower depth, which keeps the search proportional to the
+ * number of states, at the cost of remembering the depth of every state reached. The goal is
+ * still found if it is reachable within the depth limit.
+ * </p>
+ *
  * For more information see <a href="http://en.wikipedia.org/wiki/Depth-limited_search">this article of the Wikipedia</a> about DLS.
  *
  * @param <A> type of the actions
@@ -65,6 +75,7 @@ public class DepthLimitedSearch<A,S,N extends Node<A,S,N>> extends Algorithm<A,S
     protected final N finalNode;
     protected final NodeExpander<A,S,N> expander;
     protected final int maximumDepth;
+    protected final boolean pruneRevisitedStates;
 
     // Results of the last call to execute()
     protected N goalNode;
@@ -91,6 +102,21 @@ public class DepthLimitedSearch<A,S,N extends Node<A,S,N>> extends Algorithm<A,S
      * @param maximumDepth maximum depth of the nodes visited (0 or greater)
      */
     public DepthLimitedSearch(N initialNode, N finalNode, NodeExpander<A,S,N> expander, int maximumDepth) {
+        this(initialNode, finalNode, expander, maximumDepth, false);
+    }
+
+    /**
+     * Creates a depth-limited search with a goal node and the option to prune revisited states.
+     *
+     * @param initialNode node where the search starts (depth 0)
+     * @param finalNode node with the goal state, or null if there is no goal
+     * @param expander expander used to generate the successors of a node
+     * @param maximumDepth maximum depth of the nodes visited (0 or greater)
+     * @param pruneRevisitedStates if true, a state already reached at the same or a lower
+     *                             depth is skipped
+     */
+    public DepthLimitedSearch(N initialNode, N finalNode, NodeExpander<A,S,N> expander, int maximumDepth,
+                              boolean pruneRevisitedStates) {
         if (maximumDepth < 0) {
             throw new IllegalArgumentException("The maximum depth must be 0 or greater, but was " + maximumDepth);
         }
@@ -98,10 +124,15 @@ public class DepthLimitedSearch<A,S,N extends Node<A,S,N>> extends Algorithm<A,S
         this.finalNode = finalNode;
         this.expander = expander;
         this.maximumDepth = maximumDepth;
+        this.pruneRevisitedStates = pruneRevisitedStates;
     }
 
     public int getMaximumDepth() {
         return this.maximumDepth;
+    }
+
+    public boolean isPruneRevisitedStates() {
+        return pruneRevisitedStates;
     }
 
     /**
@@ -183,6 +214,8 @@ public class DepthLimitedSearch<A,S,N extends Node<A,S,N>> extends Algorithm<A,S
         private final Deque<StackFrame> stack = new ArrayDeque<StackFrame>();
         // States of the nodes in the stack, used to avoid cycles
         private final Set<S> statesOnPath = new HashSet<S>();
+        // Lowest depth at which each state has been reached (only used when pruning revisited states)
+        private final Map<S, Integer> lowestDepth = new HashMap<S, Integer>();
         // Next node to return (computed but not returned yet)
         private N next;
         private int nextDepth;
@@ -194,6 +227,9 @@ public class DepthLimitedSearch<A,S,N extends Node<A,S,N>> extends Algorithm<A,S
         protected Iterator() {
             this.next = initialNode;
             this.nextDepth = 0;
+            if (pruneRevisitedStates) {
+                lowestDepth.put(initialNode.state(), 0);
+            }
         }
 
         @Override
@@ -238,7 +274,7 @@ public class DepthLimitedSearch<A,S,N extends Node<A,S,N>> extends Algorithm<A,S
                 if (top.successors.hasNext()) {
                     N successor = top.successors.next();
                     // Skip states already on the path to avoid cycles
-                    if (!statesOnPath.contains(successor.state())) {
+                    if (!statesOnPath.contains(successor.state()) && !prune(successor, top.depth + 1)) {
                         next = successor;
                         nextDepth = top.depth + 1;
                         return;
@@ -248,6 +284,22 @@ public class DepthLimitedSearch<A,S,N extends Node<A,S,N>> extends Algorithm<A,S
                     statesOnPath.remove(top.node.state());
                 }
             }
+        }
+
+        /**
+         * When pruning revisited states, returns true if the state of the node was already
+         * reached at the same or a lower depth, and records the depth otherwise.
+         */
+        private boolean prune(N node, int depth) {
+            if (!pruneRevisitedStates) {
+                return false;
+            }
+            Integer previous = lowestDepth.get(node.state());
+            if (previous != null && previous <= depth) {
+                return true;
+            }
+            lowestDepth.put(node.state(), depth);
+            return false;
         }
 
         /**

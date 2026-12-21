@@ -181,6 +181,56 @@ public final class Hipster {
 	}
 
 	/**
+	 * Instantiates an iterative deepening depth-first search (IDDFS) for a problem
+	 * definition, with no maximum depth.
+	 *
+	 * @param components
+	 *            search problem definition with the components of the algorithm
+	 * @param <A>
+	 *            type of the actions
+	 * @param <S>
+	 *            type of the states
+	 * @param <N>
+	 *            type of the nodes
+	 * @return instance of
+	 *         {@link es.usc.citius.hipster.algorithm.IterativeDeepeningSearch}
+	 *         for the problem definition
+	 */
+	public static <A, S, N extends Node<A, S, N>> IterativeDeepeningSearch<A, S, N> createIterativeDeepeningSearch(
+			SearchProblem<A, S, N> components) {
+		return new IterativeDeepeningSearch<A, S, N>(components.getInitialNode(), components.getExpander());
+	}
+
+	/**
+	 * Instantiates an iterative deepening depth-first search (IDDFS) for a problem
+	 * definition, which stops after searching up to a maximum depth. Pruning
+	 * revisited states makes the search practical in graphs with many paths to
+	 * the same states (like grids), at the cost of memory for the states reached.
+	 *
+	 * @param components
+	 *            search problem definition with the components of the algorithm
+	 * @param maximumDepth
+	 *            depth limit of the last iteration (the initial node has depth 0)
+	 * @param pruneRevisitedStates
+	 *            if true, each iteration skips states already reached at the same
+	 *            or a lower depth
+	 * @param <A>
+	 *            type of the actions
+	 * @param <S>
+	 *            type of the states
+	 * @param <N>
+	 *            type of the nodes
+	 * @return instance of
+	 *         {@link es.usc.citius.hipster.algorithm.IterativeDeepeningSearch}
+	 *         for the problem definition
+	 */
+	public static <A, S, N extends Node<A, S, N>> IterativeDeepeningSearch<A, S, N> createIterativeDeepeningSearch(
+			SearchProblem<A, S, N> components, int maximumDepth, boolean pruneRevisitedStates) {
+		return new IterativeDeepeningSearch<A, S, N>(components.getInitialNode(), components.getExpander(), maximumDepth,
+				pruneRevisitedStates);
+	}
+
+	/**
 	 * Instantiates a IDA* algorithm given a problem definition.
 	 *
 	 * @param components

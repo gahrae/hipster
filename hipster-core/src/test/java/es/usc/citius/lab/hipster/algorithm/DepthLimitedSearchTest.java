@@ -199,6 +199,44 @@ public class DepthLimitedSearchTest {
     }
 
     @Test
+    public void testPruneRevisitedStates() {
+        // D is reachable through B and C; with pruning it is only visited once
+        HipsterDirectedGraph<String, String> graph =
+                GraphBuilder.<String, String>create()
+                        .connect("A").to("B").withEdge("1")
+                        .connect("A").to("C").withEdge("2")
+                        .connect("B").to("D").withEdge("3")
+                        .connect("C").to("D").withEdge("4")
+                        .createDirectedGraph();
+        assertEquals(Arrays.asList("A", "B", "D", "C", "D"),
+                visitedStates(dls(graph, "A", "D", 5).iterator()));
+        DepthLimitedSearch<String, String, UnweightedNode<String, String>> pruning =
+                new DepthLimitedSearch<String, String, UnweightedNode<String, String>>(
+                        GraphSearchProblem.startingFrom("A").in(graph).build().getInitialNode(), null,
+                        GraphSearchProblem.startingFrom("A").in(graph).build().getExpander(), 5, true);
+        assertTrue(pruning.isPruneRevisitedStates());
+        assertEquals(Arrays.asList("A", "B", "D", "C"), visitedStates(pruning.iterator()));
+    }
+
+    @Test
+    public void testPruneRevisitedStatesExpandsShallowerVisit() {
+        // Same graph as testStateReachedLaterThroughShallowerPath: the second visit to C is
+        // shallower, so it is not pruned
+        HipsterDirectedGraph<String, String> graph =
+                GraphBuilder.<String, String>create()
+                        .connect("A").to("B").withEdge("1")
+                        .connect("B").to("C").withEdge("2")
+                        .connect("A").to("C").withEdge("3")
+                        .connect("C").to("D").withEdge("4")
+                        .createDirectedGraph();
+        DepthLimitedSearch<String, String, UnweightedNode<String, String>> pruning =
+                new DepthLimitedSearch<String, String, UnweightedNode<String, String>>(
+                        GraphSearchProblem.startingFrom("A").in(graph).build().getInitialNode(), null,
+                        GraphSearchProblem.startingFrom("A").in(graph).build().getExpander(), 2, true);
+        assertEquals(Arrays.asList("A", "B", "C", "C", "D"), visitedStates(pruning.iterator()));
+    }
+
+    @Test
     public void testWeightedProblem() {
         HipsterDirectedGraph<String, Double> graph =
                 GraphBuilder.<String, Double>create()

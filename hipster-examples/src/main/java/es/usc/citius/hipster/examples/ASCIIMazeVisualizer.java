@@ -191,18 +191,13 @@ public class ASCIIMazeVisualizer {
         refreshSpinner.setValue(50);
 
         // Default values
-        comboMazes.addItem("Maze example 1");
-        comboMazes.addItem("Maze example 2");
-        comboMazes.addItem("Maze example 3");
-        comboMazes.addItem("Maze example 4");
-        comboMazes.addItem("Maze example 5");
+        for (int i = 0; i < MAZES.length; i++) {
+            comboMazes.addItem("Maze example " + (i + 1));
+        }
 
-        comboAlgorithm.addItem("Depth First Search (DFS, non-optimal)");
-        comboAlgorithm.addItem("Breadth First Search (BFS, non-optimal) ");
-        comboAlgorithm.addItem("Bellman Ford");
-        comboAlgorithm.addItem("Dijkstra");
-        comboAlgorithm.addItem("A*");
-        comboAlgorithm.addItem("IDA*");
+        for (String algorithm : ALGORITHMS) {
+            comboAlgorithm.addItem(algorithm);
+        }
 
         loadSelectedMaze();
 
@@ -363,9 +358,37 @@ public class ASCIIMazeVisualizer {
         }
     }
 
+    /**
+     * Mazes available in the visualizer, in the order of the maze selector.
+     */
+    static final String[][] MAZES = {
+            Mazes.exampleMaze1, Mazes.testMaze4, Mazes.testMaze3, Mazes.testMaze2, Mazes.testMaze5
+    };
+
+    /**
+     * Names of the algorithms available in the visualizer, in the order used by
+     * {@link #createAlgorithm(int, Maze2D)}.
+     */
+    static final String[] ALGORITHMS = {
+            "Depth First Search (DFS, non-optimal)",
+            "Breadth First Search (BFS, non-optimal) ",
+            "Bellman Ford",
+            "Dijkstra",
+            "A*",
+            "IDA*",
+            "Iterative Deepening DFS (IDDFS, fewest steps, slow)"
+    };
+
     private Iterator<? extends Node<?, Point, ?>> createAlgorithm(Maze2D maze) {
+        return createAlgorithm(comboAlgorithm.getSelectedIndex(), maze);
+    }
+
+    /**
+     * Creates the iterator of the algorithm with the given index in {@link #ALGORITHMS}.
+     */
+    static Iterator<? extends Node<?, Point, ?>> createAlgorithm(int algorithm, Maze2D maze) {
         final Iterator<? extends Node<?, Point, ?>> iterator;
-        switch (comboAlgorithm.getSelectedIndex()) {
+        switch (algorithm) {
 
             case 0:
                 iterator = Hipster.createDepthFirstSearch(buildProblem(maze, false)).iterator();
@@ -385,6 +408,10 @@ public class ASCIIMazeVisualizer {
             case 5:
                 iterator = Hipster.createIDAStar(buildProblem(maze, true)).iterator();
                 break;
+            case 6:
+                // Pruning revisited states avoids exploring the exponential number of paths in the grid
+                iterator = Hipster.createIterativeDeepeningSearch(buildProblem(maze, false), Integer.MAX_VALUE, true).iterator();
+                break;
             default:
                 throw new IllegalStateException("Invalid algorithm");
         }
@@ -392,22 +419,9 @@ public class ASCIIMazeVisualizer {
     }
 
     private void loadSelectedMaze() {
-        switch (comboMazes.getSelectedIndex()) {
-            case 0:
-                mazeTextArea.setText(Joiner.on('\n').join(Mazes.exampleMaze1));
-                break;
-            case 1:
-                mazeTextArea.setText(Joiner.on('\n').join(Mazes.testMaze4));
-                break;
-            case 2:
-                mazeTextArea.setText(Joiner.on('\n').join(Mazes.testMaze3));
-                break;
-            case 3:
-                mazeTextArea.setText(Joiner.on('\n').join(Mazes.testMaze2));
-                break;
-            case 4:
-                mazeTextArea.setText(Joiner.on('\n').join(Mazes.testMaze5));
-                break;
+        int selected = comboMazes.getSelectedIndex();
+        if (selected >= 0 && selected < MAZES.length) {
+            mazeTextArea.setText(Joiner.on('\n').join(MAZES[selected]));
         }
     }
 
@@ -426,7 +440,7 @@ public class ASCIIMazeVisualizer {
         return maze.getReplacedMazeString(replacements);
     }
 
-    private SearchProblem<Void, Point, WeightedNode<Void, Point, Double>> buildProblem(final Maze2D maze, final boolean heuristic) {
+    static SearchProblem<Void, Point, WeightedNode<Void, Point, Double>> buildProblem(final Maze2D maze, final boolean heuristic) {
         return ProblemBuilder.create()
                 .initialState(maze.getInitialLoc())
                 .defineProblemWithoutActions()
