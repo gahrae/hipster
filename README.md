@@ -31,6 +31,7 @@ The current version of the library comes with some very well-known and wide used
         * A star (A*).
         * Weighted A*: faster, with solutions at most `weight` times the optimal cost.
         * IDA star (IDA*), Iterative Deepening A*.
+        * Fringe Search.
         * RBFS: Recursive Best-First Search.
         * SMA*: Simplified Memory-Bounded A*.
         * ARA*: Anytime Repairing A*.

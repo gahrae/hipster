@@ -517,6 +517,30 @@ public final class Hipster {
 	}
 
 	/**
+	 * Instantiates a fringe search algorithm given a problem definition. Like IDA*,
+	 * it searches with increasing thresholds of the f-value, but each iteration
+	 * continues from the fringe of the previous one instead of starting again, and
+	 * it keeps the lowest cost found for each state.
+	 *
+	 * @param components
+	 *            search problem definition with the components of the algorithm
+	 * @param <A>
+	 *            type of the actions
+	 * @param <S>
+	 *            type of the states
+	 * @param <C>
+	 *            type of the cost
+	 * @param <N>
+	 *            type of the nodes
+	 * @return instance of {@link es.usc.citius.hipster.algorithm.FringeSearch}
+	 *         for the problem definition
+	 */
+	public static <A, S, C extends Comparable<C>, N extends HeuristicNode<A, S, C, N>> FringeSearch<A, S, C, N> createFringeSearch(
+			SearchProblem<A, S, N> components) {
+		return new FringeSearch<A, S, C, N>(components.getInitialNode(), components.getExpander());
+	}
+
+	/**
 	 * Instantiates a IDA* algorithm given a problem definition.
 	 *
 	 * @param components

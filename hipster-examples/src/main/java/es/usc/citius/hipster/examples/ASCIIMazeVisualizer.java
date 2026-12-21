@@ -415,7 +415,8 @@ public class ASCIIMazeVisualizer {
             "RBFS (low memory; only for small mazes like 6)",
             "SMA* (300 nodes of memory; only for small mazes like 6)",
             "LPA* (first search; see IncrementalMazeSearchExample)",
-            "D* Lite (first search, backwards; see IncrementalMazeSearchExample)"
+            "D* Lite (first search, backwards; see IncrementalMazeSearchExample)",
+            "Fringe Search"
     };
 
     /**
@@ -510,6 +511,9 @@ public class ASCIIMazeVisualizer {
                 break;
             case 15:
                 iterator = Hipster.createDStarLite(buildComponents(maze, false), IncrementalMazeSearchExample.DISTANCE).iterator();
+                break;
+            case 16:
+                iterator = Hipster.createFringeSearch(buildProblem(maze, true)).iterator();
                 break;
             default:
                 throw new IllegalStateException("Invalid algorithm");
