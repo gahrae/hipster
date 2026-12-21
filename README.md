@@ -31,6 +31,7 @@ The current version of the library comes with some very well-known and wide used
         * A star (A*).
         * Weighted A*: faster, with solutions at most `weight` times the optimal cost.
         * IDA star (IDA*), Iterative Deepening A*.
+        * ARA*: Anytime Repairing A*.
         * AD star (AD*): Anytime Dynamic A*.
     * Local search:
         * Hill-Climbing.

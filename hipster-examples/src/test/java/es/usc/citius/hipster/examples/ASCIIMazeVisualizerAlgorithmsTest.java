@@ -42,21 +42,30 @@ public class ASCIIMazeVisualizerAlgorithmsTest {
     private static final int BFS = 1;
     private static final int DIJKSTRA = 3;
     // Algorithms that must find the path with the lowest cost
-    private static final List<Integer> OPTIMAL_COST = Arrays.asList(2, 3, 4, 5, 10);
+    // (for anytime algorithms, the last solution)
+    private static final List<Integer> OPTIMAL_COST = Arrays.asList(2, 3, 4, 5, 10, 11);
     // Algorithms that must find the path with the fewest steps
     private static final List<Integer> FEWEST_STEPS = Arrays.asList(1, 6);
     // Weighted A*: cost at most ASCIIMazeVisualizer.WEIGHTED_ASTAR_WEIGHT times the optimal
     private static final int WEIGHTED_ASTAR = 8;
 
+    /**
+     * @return first node with the goal state, or the last one for anytime algorithms.
+     */
     private static Node<?, Point, ?> solve(int algorithm, Maze2D maze) {
         Iterator<? extends Node<?, Point, ?>> it = ASCIIMazeVisualizer.createAlgorithm(algorithm, maze);
+        Node<?, Point, ?> solution = null;
         for (int steps = 0; it.hasNext() && steps < MAX_STEPS; steps++) {
             Node<?, Point, ?> node = it.next();
             if (node.state().equals(maze.getGoalLoc())) {
-                return node;
+                if (!ASCIIMazeVisualizer.ANYTIME.contains(algorithm)) return node;
+                if (solution != null) {
+                    assertTrue("Anytime solutions must not get worse", cost(node) <= cost(solution) + 1e-6);
+                }
+                solution = node;
             }
         }
-        return null;
+        return solution;
     }
 
     private static double cost(Node<?, Point, ?> node) {

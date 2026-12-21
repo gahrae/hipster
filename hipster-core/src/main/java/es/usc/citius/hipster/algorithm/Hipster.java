@@ -185,6 +185,33 @@ public final class Hipster {
 	}
 
 	/**
+	 * Instantiates an ARA* (Anytime Repairing A*) algorithm. It finds a first solution
+	 * quickly with the heuristic multiplied by {@code initialEpsilon}, and improves it
+	 * with smaller factors (decreasing by {@code epsilonDecrement}) until it finds the
+	 * optimal solution with a factor of 1. The components must define the goal, the
+	 * heuristic and the scale operation of the costs.
+	 *
+	 * @param components
+	 *            search components with the initial state, the goal and the heuristic
+	 * @param initialEpsilon
+	 *            factor of the heuristic in the first search (1 or greater)
+	 * @param epsilonDecrement
+	 *            amount subtracted from the factor after each search
+	 * @param <A>
+	 *            type of the actions
+	 * @param <S>
+	 *            type of the states
+	 * @param <C>
+	 *            type of the cost
+	 * @return instance of {@link es.usc.citius.hipster.algorithm.ARAStar} for the
+	 *         search components.
+	 */
+	public static <A, S, C extends Comparable<C>> ARAStar<A, S, C> createARAStar(
+			SearchComponents<A, S, C> components, double initialEpsilon, double epsilonDecrement) {
+		return new ARAStar<A, S, C>(components, initialEpsilon, epsilonDecrement);
+	}
+
+	/**
 	 * Instantiates a greedy best-first search given a problem definition. Nodes are
 	 * expanded in order of their heuristic estimate only, so the problem must define
 	 * a heuristic. The path found is not guaranteed to be the cheapest one.

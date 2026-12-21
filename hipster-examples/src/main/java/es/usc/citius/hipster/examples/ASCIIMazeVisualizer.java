@@ -172,6 +172,9 @@ public class ASCIIMazeVisualizer {
     private int steps = 0;
     private Timer timer;
     private Maze2D maze;
+    // Algorithm running and last solution found (for anytime algorithms)
+    private int currentAlgorithm;
+    private Node<?, Point, ?> lastSolution;
 
     public static void main(String[] args) {
 
@@ -271,10 +274,15 @@ public class ASCIIMazeVisualizer {
             if (realtimePrintingCheckBox.isSelected()) updateVisualizer(node, maze, explored);
             if (node.state().equals(maze.getGoalLoc())) {
                 updateVisualizer(node, maze, explored);
-                stop();
+                if (ANYTIME.contains(currentAlgorithm)) {
+                    // Anytime algorithms keep improving the solution until the iterator ends
+                    lastSolution = node;
+                } else {
+                    stop();
+                }
             }
         } else {
-            updateVisualizer(node, maze, explored);
+            updateVisualizer(lastSolution, maze, explored);
             stop();
         }
         return node;
@@ -290,6 +298,8 @@ public class ASCIIMazeVisualizer {
             return;
         }
         // Create a new algorithm
+        currentAlgorithm = comboAlgorithm.getSelectedIndex();
+        lastSolution = null;
         algorithmIterator = createAlgorithm(maze);
         // Reset explored tiles
         this.explored = new HashSet<Point>();
@@ -384,7 +394,8 @@ public class ASCIIMazeVisualizer {
             "Greedy Best-First Search (non-optimal)",
             "Weighted A* (weight 2, cost at most 2x optimal)",
             "Beam Search (width 10, non-optimal)",
-            "Bidirectional Dijkstra"
+            "Bidirectional Dijkstra",
+            "ARA* (anytime: improves the solution until optimal)"
     };
 
     /**
@@ -396,6 +407,17 @@ public class ASCIIMazeVisualizer {
      * Beam width used by the beam search option.
      */
     static final int BEAM_WIDTH = 10;
+
+    /**
+     * Factor of the heuristic in the first search of ARA*.
+     */
+    static final double ARASTAR_INITIAL_EPSILON = 3d;
+
+    /**
+     * Anytime algorithms: they return several solutions, so the search goes on after the
+     * goal is reached the first time.
+     */
+    static final Set<Integer> ANYTIME = new HashSet<Integer>(Arrays.asList(11));
 
     private Iterator<? extends Node<?, Point, ?>> createAlgorithm(Maze2D maze) {
         return createAlgorithm(comboAlgorithm.getSelectedIndex(), maze);
@@ -442,6 +464,9 @@ public class ASCIIMazeVisualizer {
                 break;
             case 10:
                 iterator = Hipster.createBidirectionalSearch(buildComponents(maze, false)).iterator();
+                break;
+            case 11:
+                iterator = Hipster.createARAStar(buildComponents(maze, true), ARASTAR_INITIAL_EPSILON, 0.5d).iterator();
                 break;
             default:
                 throw new IllegalStateException("Invalid algorithm");
