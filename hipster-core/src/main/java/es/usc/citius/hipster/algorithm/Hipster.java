@@ -156,6 +156,31 @@ public final class Hipster {
 	}
 
 	/**
+	 * Instantiates a beam search given a problem definition. The search explores the
+	 * problem level by level, keeping only the {@code beamWidth} nodes of each level
+	 * with the lowest heuristic estimate. It is neither complete nor optimal.
+	 *
+	 * @param components
+	 *            search problem definition with the components of the algorithm
+	 * @param beamWidth
+	 *            maximum number of nodes kept in each level (1 or greater)
+	 * @param <A>
+	 *            type of the actions
+	 * @param <S>
+	 *            type of the states
+	 * @param <C>
+	 *            type of the cost
+	 * @param <N>
+	 *            type of the nodes
+	 * @return instance of {@link es.usc.citius.hipster.algorithm.BeamSearch}
+	 *         for the problem definition.
+	 */
+	public static <A, S, C extends Comparable<C>, N extends HeuristicNode<A, S, C, N>> BeamSearch<A, S, C, N> createBeamSearch(
+			SearchProblem<A, S, N> components, int beamWidth) {
+		return new BeamSearch<A, S, C, N>(components.getInitialNode(), components.getExpander(), beamWidth);
+	}
+
+	/**
 	 * Instantiates a greedy best-first search given a problem definition. Nodes are
 	 * expanded in order of their heuristic estimate only, so the problem must define
 	 * a heuristic. The path found is not guaranteed to be the cheapest one.
