@@ -14,9 +14,10 @@ You can use Hipster4j to solve from simple graph search problems to more advance
 
 ## Features
 
-**Not sure which algorithm to use?** The [algorithm selection guide](docs/algorithm-guide.html) asks a few questions
-about your problem and recommends an algorithm, with the reasons and the code to create it. It is a single HTML file:
-open it in a browser (GitHub shows it as source code, so download it or open it from your clone).
+**Not sure which algorithm to use?** The [algorithm selection guide](https://gahrae.github.io/hipster/algorithm-guide.html)
+asks a few questions about your problem and recommends an algorithm, with the reasons and the code to create it.
+It is also in this repository as [`docs/algorithm-guide.html`](docs/algorithm-guide.html), which works offline when
+opened from a clone.
 
 The current version of the library comes with some very well-known and wide used search algorithms. We're working to add more algorithms soon:
 
