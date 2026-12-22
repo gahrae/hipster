@@ -10,7 +10,7 @@ code and a JUnit test. It is published at https://gahrae.github.io/hipster/desig
 - **Grids**: paint walls, terrain costs (2 to 9), the start and the goal on a grid of up to 100 × 100 cells, with
   4 or 8 moves and a Manhattan or octile distance heuristic, or generate a random maze. Hipster's ASCII mazes
   can be pasted as text.
-- **Algorithms**: the 18 graph search algorithms of Hipster, with their parameters. The ones that can't be used
+- **Algorithms**: the 19 graph search algorithms of Hipster, with their parameters. The ones that can't be used
   (for example Dijkstra with negative weights) are disabled, with the reason.
 - **Run**: the search runs in a Web Worker with a step limit and a Cancel button. The result can be replayed
   step by step: states returned by the algorithm, the path of the current state, and the solution.
@@ -22,7 +22,7 @@ code and a JUnit test. It is published at https://gahrae.github.io/hipster/desig
   (`JdkRandom` keeps the JDK's `nextInt(bound)` in TeaVM) make the generated code end on the same board.
 - **Two costs**: graphs whose edges have two costs (`objectives time toll`), searched with Multiobjective LS. The
   page shows the Pareto front as a chart and a table, and draws the selected route (`ParetoCost`).
-- **Replanning**: after an LPA* or D* Lite run, change the problem (weights, edges, walls on a grid) and click
+- **Replanning**: after an LPA*, D* Lite or AD* run, change the problem (weights, edges, walls on a grid) and click
   Replan: the algorithm repairs its path instead of searching again, and the page shows how many steps the repair
   took against a new search (`ReplanningRunner`).
 - **Compare**: run several algorithms on the same problem and compare the cost, the length of the path, the states

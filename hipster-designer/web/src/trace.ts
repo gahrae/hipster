@@ -24,7 +24,7 @@ export interface RunSuccess {
    * estimation hold the two costs.
    */
   front?: number[];
-  /** Set when LPA* or D* Lite repaired a previous path: the steps are the ones of the repair. */
+  /** Set when LPA*, D* Lite or AD* repaired a previous path: the steps are the ones of the repair. */
   replanning?: {
     /** Steps of the first search, on the problem before the changes. */
     stepsBefore: number;

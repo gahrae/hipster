@@ -6,7 +6,7 @@ export class SearchRunner {
   private nextId = 0;
   private pending?: { id: number; resolve: (r: RunResult | undefined) => void };
 
-  /** Runs a search, or with "before", the replanning of LPA* or D* Lite from that problem to "spec". */
+  /** Runs a search, or with "before", the replanning of LPA*, D* Lite or AD* from that problem to "spec". */
   run(spec: string, before?: string): Promise<RunResult | undefined> {
     this.cancel();
     if (!this.worker) {

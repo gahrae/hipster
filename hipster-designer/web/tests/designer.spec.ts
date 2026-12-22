@@ -298,6 +298,17 @@ test('repairs the path with LPA* after a road gets longer', async ({ page }) => 
   await expect(page.getByTestId('replan-box')).toHaveCount(0);
 });
 
+test('improves the path with AD*, then repairs it', async ({ page }) => {
+  await page.getByTestId('algorithm').selectOption('adstar');
+  await page.getByTestId('run').click();
+  await expect(page.getByTestId('result-path')).toHaveText('Arad → Sibiu → Rimnicu_Vilcea → Pitesti → Bucharest');
+  const text = await page.evaluate(() => (document.querySelector('.cm-content') as HTMLElement).innerText);
+  await setText(page, text.replace('Bucharest -- Pitesti 101', 'Bucharest -- Pitesti 500'));
+  await page.getByTestId('replan').click();
+  await expect(page.getByTestId('result-path')).toHaveText('Arad → Sibiu → Fagaras → Bucharest');
+  await expect(page.getByTestId('replan-summary')).toContainText('Repaired after 2 changed edges');
+});
+
 test('repairs the path with D* Lite after painting a wall', async ({ page }) => {
   await setText(page, 'grid 4\nheuristic distance\n\nS.......\n........\n.......G\n');
   await page.getByTestId('algorithm').selectOption('dstarlite');

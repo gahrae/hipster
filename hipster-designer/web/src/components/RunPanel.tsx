@@ -30,7 +30,7 @@ interface Props {
   onParams: (p: ParamValues) => void;
   onLimit: (n: number) => void;
   onRun: () => void;
-  /** Repairs the path of the last LPA* or D* Lite run after the problem changed. */
+  /** Repairs the path of the last LPA*, D* Lite or AD* run after the problem changed. */
   onReplan: () => void;
   onCancel: () => void;
   onPosition: (p: number) => void;
@@ -208,9 +208,9 @@ export function RunPanel(p: Props) {
   );
 }
 
-const INCREMENTAL = ['lpastar', 'dstarlite'];
+const INCREMENTAL = ['lpastar', 'dstarlite', 'adstar'];
 
-/** LPA* and D* Lite can repair the path of their last complete run. */
+/** LPA*, D* Lite and AD* can repair the path of their last complete run. */
 function canReplan(p: Props): boolean {
   const r = p.run;
   return r !== undefined && !p.model.puzzle && INCREMENTAL.includes(p.algorithm.id) && r.algorithm === p.algorithm.id

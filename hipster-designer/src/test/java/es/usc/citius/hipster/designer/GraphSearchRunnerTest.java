@@ -33,15 +33,16 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class GraphSearchRunnerTest {
 
     static final String[] ALGORITHMS = {"bfs", "dfs", "dls", "iddfs", "dijkstra", "bellmanford", "bidirectional",
-            "astar", "wastar", "gbfs", "beam", "idastar", "rbfs", "smastar", "fringe", "arastar", "lpastar", "dstarlite"};
+            "astar", "wastar", "gbfs", "beam", "idastar", "rbfs", "smastar", "fringe", "arastar", "adstar", "lpastar", "dstarlite"};
 
     static final List<String> OPTIMAL = Arrays.asList("dijkstra", "bellmanford", "bidirectional", "astar", "idastar",
-            "rbfs", "smastar", "fringe", "arastar", "lpastar", "dstarlite");
+            "rbfs", "smastar", "fringe", "arastar", "adstar", "lpastar", "dstarlite");
 
     static final List<String> ROMANIA_OPTIMAL_PATH = Arrays.asList("Arad", "Sibiu", "Rimnicu_Vilcea", "Pitesti",
             "Bucharest");
@@ -128,6 +129,20 @@ public class GraphSearchRunnerTest {
         GraphSearchRunner runner = run(romania("arastar") + "param epsilon 3\nparam decrement 1\n");
         assertTrue(runner.getSolutions().size() >= 1);
         assertEquals(418d, cost(runner.getGoalNode()), 1e-9);
+    }
+
+    @Test
+    public void adStarImprovesItsSolutionUntilOptimal() {
+        GraphSearchRunner runner = run(romania("adstar") + "param epsilon 3\nparam decrement 1\n");
+        assertTrue(runner.getSolutions().size() >= 1);
+        assertEquals(ROMANIA_OPTIMAL_PATH, path(runner.getGoalNode()));
+        assertEquals(418d, cost(runner.getGoalNode()), 1e-9);
+    }
+
+    @Test
+    public void adStarFindsNothingWhenTheGoalCantBeReached() {
+        GraphSearchRunner runner = run("graph directed\nedge A B 1\nedge C D 1\nstart A\ngoal D\nalgorithm adstar\n");
+        assertNull(runner.getGoalNode());
     }
 
     @Test

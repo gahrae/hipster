@@ -23,6 +23,16 @@ describe('generateMain', () => {
     expect(code).toContain('Hipster.createAStar(problem()).search(GOAL).getGoalNode();');
   });
 
+  it('runs AD* with each epsilon down to 1', () => {
+    const code = generateMain(model, algorithmById('adstar')!, { epsilon: 2, decrement: 0.5 }, options);
+    expect(code).toContain('ADStarForward<Double, String, Double, ADStarNodeImpl<Double, String, Double>>.Iterator it = Hipster.createADStar(components()).iterator();');
+    expect(code).toContain('for (double epsilon = 2d; ; epsilon = Math.max(1, epsilon - 0.5d)) {');
+    expect(code).toContain('public static ADStarNodeImpl<Double, String, Double> solve() {');
+    const test = generateTest(algorithmById('adstar')!, options, { found: true, path: ['A', 'B', 'C'], cost: 4.5 });
+    expect(test).toContain('ADStarNodeImpl<Double, String, Double> goal = Route.solve();');
+    expect(test).toContain('import es.usc.citius.hipster.model.impl.ADStarNodeImpl;');
+  });
+
   it('passes the parameters', () => {
     expect(generateMain(model, algorithmById('iddfs')!, { maxDepth: 7, prune: false }, options))
       .toContain('Hipster.createIterativeDeepeningSearch(problem(), 7, false)');

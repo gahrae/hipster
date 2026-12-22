@@ -213,6 +213,9 @@ final class GraphSearchRunner {
             return Hipster.createARAStar(components(true), spec.doubleParam("epsilon", 3d),
                     spec.doubleParam("decrement", 0.5d)).iterator();
         }
+        if (id.equals("adstar")) {
+            return new AnytimeADStar(components(true), spec.doubleParam("epsilon", 3d), spec.doubleParam("decrement", 0.5d));
+        }
         if (id.equals("lpastar")) return Hipster.createLPAStar(components(true)).iterator();
         if (id.equals("dstarlite")) return Hipster.createDStarLite(components(false), pairHeuristic()).iterator();
         throw new IllegalArgumentException("Unknown algorithm '" + id + "'");
@@ -222,7 +225,7 @@ final class GraphSearchRunner {
      * @return true for the algorithms whose search goes on after reaching the goal.
      */
     private boolean runsToTheEnd() {
-        return spec.algorithm.equals("bellmanford") || spec.algorithm.equals("arastar");
+        return spec.algorithm.equals("bellmanford") || spec.algorithm.equals("arastar") || spec.algorithm.equals("adstar");
     }
 
     String execute(long begin) {

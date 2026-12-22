@@ -133,6 +133,15 @@ export const ALGORITHMS: AlgorithmDef[] = [
     ],
   },
   {
+    id: 'adstar', name: 'AD*', factory: 'createADStar', group: 'Anytime and incremental',
+    summary: 'Anytime Dynamic A*: improves its path like ARA* and, like LPA*, repairs it when edge costs change.',
+    optimal: true, usesHeuristic: true, negativeWeights: false, run: 'exhaust', components: true,
+    params: [
+      { name: 'epsilon', label: 'Initial epsilon', type: 'number', default: 3, min: 1, step: 0.5, help: 'Weight of the heuristic in the first search.' },
+      { name: 'decrement', label: 'Epsilon decrement', type: 'number', default: 0.5, min: 0.1, step: 0.1, help: 'Subtracted from epsilon after each search, down to 1.' },
+    ],
+  },
+  {
     id: 'lpastar', name: 'LPA*', factory: 'createLPAStar', group: 'Anytime and incremental',
     summary: 'Lifelong Planning A*: replans quickly when edge costs change. The first search is like A*.',
     optimal: true, usesHeuristic: true, negativeWeights: false, params: [], run: 'search', components: true,

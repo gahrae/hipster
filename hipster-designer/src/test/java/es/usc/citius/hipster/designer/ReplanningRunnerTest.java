@@ -81,7 +81,7 @@ public class ReplanningRunnerTest {
     @Test
     public void bothAlgorithmsFindTheSamePathAsANewSearch() {
         String[][] walls = {{"2,2", "2,3", "3,2"}, {"1,0", "1,1", "1,2", "1,3", "1,4"}, {}};
-        for (String algorithm : new String[]{"lpastar", "dstarlite"}) {
+        for (String algorithm : new String[]{"lpastar", "dstarlite", "adstar"}) {
             for (String[] w : walls) {
                 ReplanningRunner runner = runner(grid(algorithm), grid(algorithm, w));
                 Node<?, String, ?> replanned = runner.replan().getGoalNode();
@@ -92,12 +92,25 @@ public class ReplanningRunnerTest {
     }
 
     @Test
+    public void adStarRepairsThePathWhenARoadCloses() {
+        ReplanningRunner runner = runner(romania("adstar"), romaniaWithoutPitestiBucharest("adstar"));
+        SearchRecorder recorder = runner.replan();
+        Node<?, String, ?> goal = recorder.getGoalNode();
+        assertEquals(Arrays.asList("Arad", "Sibiu", "Fagaras", "Bucharest"), path(goal));
+        assertEquals(450d, cost(goal), 1e-9);
+        assertTrue(recorder.getIterations() + " < " + runner.stepsFromScratch,
+                recorder.getIterations() < runner.stepsFromScratch);
+    }
+
+    @Test
     public void wallsCanBeRemovedToo() {
-        String closed = grid("lpastar", "0,1", "1,1", "1,0");
-        ReplanningRunner runner = runner(closed, grid("lpastar", "0,1"));
-        assertEquals(10d, cost(runner.replan().getGoalNode()), 1e-9);
-        // and the other way: the goal can't be reached any more
-        assertNull(runner(grid("lpastar", "0,1"), closed).replan().getGoalNode());
+        for (String algorithm : new String[]{"lpastar", "adstar"}) {
+            String closed = grid(algorithm, "0,1", "1,1", "1,0");
+            ReplanningRunner runner = runner(closed, grid(algorithm, "0,1"));
+            assertEquals(10d, cost(runner.replan().getGoalNode()), 1e-9);
+            // and the other way: the goal can't be reached any more
+            assertNull(runner(grid(algorithm, "0,1"), closed).replan().getGoalNode());
+        }
     }
 
     @Test
@@ -105,7 +118,7 @@ public class ReplanningRunnerTest {
         String json = ReplanningRunner.run(romania("lpastar"), romania("lpastar").replace("start Arad", "start Sibiu"));
         assertTrue(json, json.contains("\"ok\":false") && json.contains("The start or the goal changed"));
         json = ReplanningRunner.run(romania("astar"), romania("astar"));
-        assertTrue(json, json.contains("Only LPA* and D* Lite can replan"));
+        assertTrue(json, json.contains("Only LPA*, D* Lite and AD* can replan"));
         json = ReplanningRunner.run(romania("lpastar"), romania("lpastar").replace("h Arad 366", "h Arad 300"));
         assertTrue(json, json.contains("The heuristic changed"));
     }

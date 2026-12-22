@@ -2,7 +2,7 @@
 import { runGraphSearch, runReplanning } from '@runtime';
 
 // Runs the searches outside the page, so a long search can be cancelled (by terminating the worker).
-// With "before", LPA* or D* Lite plan on that problem and then repair their path for "spec".
+// With "before", LPA*, D* Lite or AD* plan on that problem and then repair their path for "spec".
 self.onmessage = (event: MessageEvent<{ id: number; spec: string; before?: string }>) => {
   const { id, spec, before } = event.data;
   let result: unknown;

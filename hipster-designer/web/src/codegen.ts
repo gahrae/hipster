@@ -33,6 +33,31 @@ export interface GeneratedFile {
 export const HIPSTER_VERSION = '1.0.2-SNAPSHOT';
 const JUNIT_VERSION = '5.11.4';
 const NODE = 'WeightedNode<Double, String, Double>';
+const ADSTAR_NODE = 'ADStarNodeImpl<Double, String, Double>';
+const ADSTAR_PUZZLE_NODE = 'ADStarNodeImpl<Void, String, Double>';
+
+/**
+ * solve() for AD*: a search with each epsilon, from the initial one down to 1. Each search reuses
+ * the previous one; the goal node with the lowest cost is the result.
+ */
+function adStarSolve(def: AlgorithmDef, params: ParamValues, create: string, action: string, node: string, imports: Set<string>, o: string[]) {
+  const p = cleanParams(def, params);
+  imports.add('es.usc.citius.hipster.algorithm.ADStarForward');
+  imports.add('es.usc.citius.hipster.model.impl.ADStarNodeImpl');
+  imports.add('java.util.Collections');
+  o.push(`        ADStarForward<${action}, String, Double, ${node}>.Iterator it = ${create}.iterator();`);
+  o.push(`        for (double epsilon = ${javaDouble(Math.max(1, p.epsilon as number))}; ; epsilon = Math.max(1, epsilon - ${javaDouble(p.decrement as number)})) {`);
+  o.push('            // Searches again with the new epsilon, reusing what the previous search found');
+  o.push('            it.setEpsilon(epsilon);');
+  o.push('            while (it.hasNext()) {');
+  o.push('                it.next();');
+  o.push('            }');
+  o.push('            if (epsilon <= 1) break;');
+  o.push('        }');
+  o.push(`        ${node} best = Collections.min(it.getGoalNodes());`);
+  o.push("        // An infinite cost means that the goal can't be reached");
+  o.push('        return best.getG().isInfinite() ? null : best;');
+}
 
 const JAVA_KEYWORDS = new Set(('abstract assert boolean break byte case catch char class const continue default do double else enum ' +
   'extends final finally float for goto if implements import instanceof int interface long native new package private ' +
@@ -186,8 +211,11 @@ export function generateMain(model: GraphModel, def: AlgorithmDef, params: Param
   o.push('     *');
   o.push('     * @return the goal node (call path() for the path), or null if the goal can\'t be reached');
   o.push('     */');
-  o.push(`    public static ${NODE} solve() {`);
-  if (def.run === 'exhaust') {
+  const nodeT = def.id === 'adstar' ? ADSTAR_NODE : NODE;
+  o.push(`    public static ${nodeT} solve() {`);
+  if (def.id === 'adstar') {
+    adStarSolve(def, params, create, 'Double', ADSTAR_NODE, imports, o);
+  } else if (def.run === 'exhaust') {
     imports.add('java.util.Iterator');
     o.push(def.id === 'arastar'
       ? '        // ARA* returns the goal node once per search, each time with a cheaper path: keep the last one'
@@ -207,16 +235,16 @@ export function generateMain(model: GraphModel, def: AlgorithmDef, params: Param
   o.push('    }');
   o.push('');
   o.push('    /** States of the path to a node, from the start. */');
-  o.push(`    public static List<String> statePath(${NODE} node) {`);
+  o.push(`    public static List<String> statePath(${nodeT} node) {`);
   o.push('        List<String> states = new ArrayList<>();');
-  o.push(`        for (${NODE} n : node.path()) {`);
+  o.push(`        for (${nodeT} n : node.path()) {`);
   o.push('            states.add(n.state());');
   o.push('        }');
   o.push('        return states;');
   o.push('    }');
   o.push('');
   o.push('    public static void main(String[] args) {');
-  o.push(`        ${NODE} goal = solve();`);
+  o.push(`        ${nodeT} goal = solve();`);
   o.push('        if (goal == null) {');
   o.push('            System.out.println("No path from " + START + " to " + GOAL);');
   o.push('        } else {');
@@ -340,12 +368,13 @@ export function generateTest(def: AlgorithmDef, options: CodeOptions, expected: 
   if (expected.board !== undefined) return generateQueensTest(def, options, expected);
   if (expected.front !== undefined) return generateMultiTest(options, expected);
   const { packageName, className } = options;
-  const node = puzzle ? PUZZLE_NODE : NODE;
+  const adstar = def.id === 'adstar';
+  const node = adstar ? (puzzle ? ADSTAR_PUZZLE_NODE : ADSTAR_NODE) : puzzle ? PUZZLE_NODE : NODE;
   const o = [`package ${packageName};`, ''];
   if (expected.found) {
     o.push(
       ...(puzzle ? [] : ['import es.usc.citius.hipster.graph.GraphEdge;', 'import es.usc.citius.hipster.graph.HipsterGraph;']),
-      'import es.usc.citius.hipster.model.impl.WeightedNode;',
+      adstar ? 'import es.usc.citius.hipster.model.impl.ADStarNodeImpl;' : 'import es.usc.citius.hipster.model.impl.WeightedNode;',
       'import org.junit.jupiter.api.Test;',
       '',
       'import java.util.List;',
@@ -672,8 +701,11 @@ function generatePuzzleMain(p: PuzzleModel, def: AlgorithmDef, params: ParamValu
   o.push('     *');
   o.push("     * @return the goal node (call path() for the moves), or null if the goal can't be reached");
   o.push('     */');
-  o.push(`    public static ${PUZZLE_NODE} solve() {`);
-  if (def.run === 'exhaust') {
+  const nodeT = def.id === 'adstar' ? ADSTAR_PUZZLE_NODE : PUZZLE_NODE;
+  o.push(`    public static ${nodeT} solve() {`);
+  if (def.id === 'adstar') {
+    adStarSolve(def, params, create, 'Void', ADSTAR_PUZZLE_NODE, imports, o);
+  } else if (def.run === 'exhaust') {
     imports.add('java.util.Iterator');
     o.push(def.id === 'arastar'
       ? '        // ARA* returns the goal node once per search, each time with a cheaper path: keep the last one'
@@ -693,16 +725,16 @@ function generatePuzzleMain(p: PuzzleModel, def: AlgorithmDef, params: ParamValu
   o.push('    }');
   o.push('');
   o.push('    /** Boards of the path to a node, from the start. */');
-  o.push(`    public static List<String> statePath(${PUZZLE_NODE} node) {`);
+  o.push(`    public static List<String> statePath(${nodeT} node) {`);
   o.push('        List<String> states = new ArrayList<>();');
-  o.push(`        for (${PUZZLE_NODE} n : node.path()) {`);
+  o.push(`        for (${nodeT} n : node.path()) {`);
   o.push('            states.add(n.state());');
   o.push('        }');
   o.push('        return states;');
   o.push('    }');
   o.push('');
   o.push('    public static void main(String[] args) {');
-  o.push(`        ${PUZZLE_NODE} goal = solve();`);
+  o.push(`        ${nodeT} goal = solve();`);
   o.push('        if (goal == null) {');
   o.push('            System.out.println("No solution from " + START + " to " + GOAL);');
   o.push('            return;');

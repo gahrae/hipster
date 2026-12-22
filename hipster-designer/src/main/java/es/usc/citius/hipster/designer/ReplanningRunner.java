@@ -127,15 +127,15 @@ final class ReplanningRunner {
             throw new IllegalArgumentException("Replanning works on graphs and grids, not on puzzles");
         }
         String id = before.algorithm;
-        if (!id.equals("lpastar") && !id.equals("dstarlite")) {
-            throw new IllegalArgumentException("Only LPA* and D* Lite can replan");
+        if (!id.equals("lpastar") && !id.equals("dstarlite") && !id.equals("adstar")) {
+            throw new IllegalArgumentException("Only LPA*, D* Lite and AD* can replan");
         }
         if (!id.equals(after.algorithm)) throw new IllegalArgumentException("The algorithm changed: run it again");
         if (!before.start.equals(after.start) || !before.goal.equals(after.goal)) {
             throw new IllegalArgumentException("The start or the goal changed, so the previous search can't be reused: run it again");
         }
         // States can appear (a wall removed) or disappear: only the ones in both problems must agree
-        boolean sameHeuristic = id.equals("lpastar")
+        boolean sameHeuristic = !id.equals("dstarlite")
                 ? agree(before.heuristic, after.heuristic)
                 : before.heuristicScale == after.heuristicScale && agreePositions();
         if (!sameHeuristic) {
@@ -171,6 +171,7 @@ final class ReplanningRunner {
         m.algorithm = spec.algorithm;
         m.limit = spec.limit;
         m.heuristicScale = spec.heuristicScale;
+        m.params.putAll(spec.params);
         m.heuristic.putAll(before.heuristic);
         m.heuristic.putAll(after.heuristic);
         m.positions.putAll(before.positions);
@@ -212,6 +213,9 @@ final class ReplanningRunner {
 
     private Iterator<? extends Node<?, String, ?>> iterator(GraphProblemSpec spec) {
         if (spec.algorithm.equals("lpastar")) return Hipster.createLPAStar(components(spec)).iterator();
+        if (spec.algorithm.equals("adstar")) {
+            return new AnytimeADStar(components(spec), spec.doubleParam("epsilon", 3d), spec.doubleParam("decrement", 0.5d));
+        }
         return Hipster.createDStarLite(components(spec), GraphSearchRunner.pairHeuristic(spec)).iterator();
     }
 
@@ -257,13 +261,16 @@ final class ReplanningRunner {
         current = second;
         Collection<Transition<Void, String>> transitions = changedTransitions(first, second);
         changed = transitions.size();
-        if (it instanceof LPAStar.Iterator) {
+        if (it instanceof AnytimeADStar) {
+            // AD* repairs the path with the last epsilon (1), and returns the best goal node at the end
+            ((AnytimeADStar) it).addTransitionsChanged(transitions);
+        } else if (it instanceof LPAStar.Iterator) {
             ((LPAStar<Void, String, Double>.Iterator) (Object) it).addTransitionsChanged(transitions);
         } else {
             ((DStarLite<Void, String, Double>.Iterator) (Object) it).addTransitionsChanged(transitions);
         }
         SearchRecorder recorder = new SearchRecorder(after.goal, after.limit);
-        recorder.search(it, false);
+        recorder.search(it, it instanceof AnytimeADStar);
 
         stepsFromScratch = drain(iterator(merged(after)), after.limit);
         return recorder;

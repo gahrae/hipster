@@ -79,6 +79,11 @@ final class SearchRecorder {
     }
 
     private boolean isGoal(Node<?, String, ?> node) {
+        // A goal node with an infinite cost has no path yet (AD*)
+        if (node instanceof CostNode) {
+            Object c = ((CostNode<?, ?, ?, ?>) node).getCost();
+            if (c instanceof Double && ((Double) c).isInfinite()) return false;
+        }
         if (goal != null) return node.state().equals(goal);
         if (!(node instanceof HeuristicNode)) return false;
         Object e = ((HeuristicNode<?, ?, ?, ?>) node).getEstimation();
