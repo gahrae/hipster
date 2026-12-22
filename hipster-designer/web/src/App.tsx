@@ -1,0 +1,528 @@
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { algorithmById, type ParamValues } from './algorithms.ts';
+import { analyse } from './analysis.ts';
+import type { ExpectedResult } from './codegen.ts';
+import { CodePanel } from './components/CodePanel.tsx';
+import { type CanvasApi, GraphCanvas, type Overlay, type Selection } from './components/GraphCanvas.tsx';
+import { ProblemPanel } from './components/ProblemPanel.tsx';
+import { RunPanel, type RunState } from './components/RunPanel.tsx';
+import { TextEditor } from './components/TextEditor.tsx';
+import { EXAMPLES } from './examples.ts';
+import { type GraphModel, cloneModel, findNode, nextNodeName, placeNodes, removeNode, renameNode } from './model.ts';
+import { type Diagnostic, formatNotation, parseNotation } from './notation.ts';
+import { DEFAULT_LIMIT, type SavedState, autosave, exportJson, importFile, initialState } from './persistence.ts';
+import { SearchRunner } from './runner.ts';
+import { makeFragment, readFragment } from './share.ts';
+import { toRuntimeSpec } from './spec.ts';
+import { ExpansionCounter, Trace } from './trace.ts';
+
+const HISTORY_LIMIT = 200;
+
+function parse(text: string): { model?: GraphModel; diagnostics: Diagnostic[] } {
+  const { model, diagnostics } = parseNotation(text);
+  return { model: diagnostics.some((d) => d.severity === 'error') ? undefined : placeNodes(model), diagnostics };
+}
+
+export function App() {
+  const initial = useMemo(initialState, []);
+  const first = useMemo(() => parse(initial.text), []);
+  const [text, setText] = useState(initial.text);
+  const [model, setModel] = useState<GraphModel>(first.model ?? placeNodes(parseNotation('').model));
+  const [diagnostics, setDiagnostics] = useState<Diagnostic[]>(first.diagnostics);
+  const [algorithmId, setAlgorithmId] = useState(initial.algorithm);
+  const [allParams, setAllParams] = useState<Record<string, ParamValues>>(initial.params);
+  const [limit, setLimit] = useState(initial.limit);
+  const [options, setOptions] = useState(initial.options);
+  const [selection, setSelection] = useState<Selection>();
+  const [connectMode, setConnectMode] = useState(false);
+  const [tab, setTab] = useState<'run' | 'code'>('run');
+  const [run, setRun] = useState<RunState>();
+  const [running, setRunning] = useState(false);
+  const [position, setPosition] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(10);
+  const [toast, setToast] = useState<string>();
+  const [help, setHelp] = useState(false);
+  const history = useRef<{ past: string[]; future: string[]; last: string }>({ past: [], future: [], last: initial.text });
+  const typingTimer = useRef<number | undefined>(undefined);
+  // Text typed in the editor and not parsed yet
+  const pendingText = useRef<string | undefined>(undefined);
+  const runner = useRef(new SearchRunner());
+  const canvas = useRef<CanvasApi | undefined>(undefined);
+  const counter = useRef<ExpansionCounter | undefined>(undefined);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const algorithm = algorithmById(algorithmId) ?? algorithmById('astar')!;
+  const params = allParams[algorithm.id] ?? {};
+  const analysis = useMemo(() => analyse(model), [model]);
+  const spec = useMemo(
+    () => (analysis.blocking ? '' : toRuntimeSpec(model, algorithm, params, limit)),
+    [model, algorithm, params, limit, analysis],
+  );
+  const textHasErrors = diagnostics.some((d) => d.severity === 'error');
+  const stale = run !== undefined && (run.spec !== spec || textHasErrors);
+
+  const notify = (message: string) => {
+    setToast(message);
+    setTimeout(() => setToast(undefined), 2500);
+  };
+
+  // History of the text, for undo and redo
+  const commit = (newText: string) => {
+    const h = history.current;
+    if (newText === h.last) return;
+    h.past.push(h.last);
+    if (h.past.length > HISTORY_LIMIT) h.past.shift();
+    h.future = [];
+    h.last = newText;
+  };
+
+  /** Replaces the whole text (and the model, if it parses). */
+  const loadText = (newText: string, record = true) => {
+    clearTimeout(typingTimer.current);
+    pendingText.current = undefined;
+    if (record) commit(newText);
+    setText(newText);
+    const r = parse(newText);
+    setDiagnostics(r.diagnostics);
+    if (r.model) setModel(r.model);
+    setSelection(undefined);
+  };
+
+  /** Applies an edit made on the canvas or in the panels: the text is rewritten from the model. */
+  const applyModel = (m: GraphModel) => {
+    const newText = formatNotation(m);
+    clearTimeout(typingTimer.current);
+    pendingText.current = undefined;
+    commit(newText);
+    setModel(m);
+    setText(newText);
+    setDiagnostics([]);
+  };
+
+  /** Parses the text typed and not parsed yet; returns the current model and whether the text is valid. */
+  const flushText = (): { model: GraphModel; valid: boolean } => {
+    clearTimeout(typingTimer.current);
+    const t = pendingText.current;
+    if (t === undefined) return { model, valid: !diagnostics.some((d) => d.severity === 'error') };
+    pendingText.current = undefined;
+    const r = parse(t);
+    setDiagnostics(r.diagnostics);
+    if (r.model) {
+      setModel(r.model);
+      setSelection((s) => (s?.kind === 'node' && !findNode(r.model!, s.name)) || (s?.kind === 'edge' && s.index >= r.model!.edges.length) ? undefined : s);
+    }
+    commit(t);
+    return { model: r.model ?? model, valid: r.model !== undefined };
+  };
+
+  const onTextChange = (newText: string) => {
+    setText(newText);
+    pendingText.current = newText;
+    clearTimeout(typingTimer.current);
+    typingTimer.current = window.setTimeout(flushText, 300);
+  };
+
+  const undo = () => {
+    const h = history.current;
+    const previous = h.past.pop();
+    if (previous === undefined) return;
+    h.future.push(h.last);
+    h.last = previous;
+    loadText(previous, false);
+  };
+
+  const redo = () => {
+    const h = history.current;
+    const next = h.future.pop();
+    if (next === undefined) return;
+    h.past.push(h.last);
+    h.last = next;
+    loadText(next, false);
+  };
+
+  const deleteSelection = () => {
+    if (selection?.kind === 'node') applyModel(removeNode(model, selection.name));
+    if (selection?.kind === 'edge') {
+      const m = cloneModel(model);
+      m.edges.splice(selection.index, 1);
+      applyModel(m);
+    }
+    setSelection(undefined);
+  };
+
+  // A shared link opened in a page that is already open
+  useEffect(() => {
+    const onHash = () => {
+      const shared = readFragment(location.hash);
+      if (shared.text === undefined) return;
+      loadText(shared.text);
+      if (shared.algorithm && algorithmById(shared.algorithm)) setAlgorithmId(shared.algorithm);
+      setRun(undefined);
+      setTimeout(() => canvas.current?.fit(), 0);
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  });
+
+  // Autosave
+  useEffect(() => {
+    const state: SavedState = { text, algorithm: algorithmId, params: allParams, options, limit };
+    const t = setTimeout(() => autosave(state), 500);
+    return () => clearTimeout(t);
+  }, [text, algorithmId, allParams, options, limit]);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      const editing = target.closest('.editor, input, select, textarea');
+      if ((e.ctrlKey || e.metaKey) && !editing && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo(); else undo();
+      } else if ((e.ctrlKey || e.metaKey) && !editing && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        redo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        startRun();
+      } else if (e.key === 'Escape') {
+        setConnectMode(false);
+        setHelp(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const startRun = async () => {
+    if (running) return;
+    // Run what is on the screen, even if the text was typed a moment ago
+    const current = flushText();
+    if (!current.valid || analyse(current.model).blocking) return;
+    const spec = toRuntimeSpec(current.model, algorithm, params, limit);
+    setPlaying(false);
+    setRunning(true);
+    const result = await runner.current.run(spec);
+    setRunning(false);
+    if (!result) {
+      notify('Search cancelled');
+      return;
+    }
+    const trace = result.ok ? new Trace(result) : undefined;
+    counter.current = trace ? new ExpansionCounter(trace) : undefined;
+    setRun({ spec, result, trace, algorithm: algorithm.id });
+    setPosition(trace ? trace.length : 0);
+  };
+
+  // Playback
+  useEffect(() => {
+    if (!playing || !run?.trace) return;
+    const n = run.trace.length;
+    const perTick = Math.max(1, Math.round(speed / 20));
+    const interval = Math.max(1000 / speed, 50);
+    const t = setInterval(() => {
+      setPosition((p) => {
+        const next = Math.min(n, p + perTick);
+        if (next >= n) setPlaying(false);
+        return next;
+      });
+    }, interval);
+    return () => clearInterval(t);
+  }, [playing, speed, run]);
+
+  const overlay: Overlay | undefined = useMemo(() => {
+    const trace = run?.trace;
+    const c = counter.current;
+    if (!trace || !c || stale) return undefined;
+    c.moveTo(position);
+    const atEnd = position >= trace.length;
+    if (atEnd && trace.goalNode !== undefined) {
+      return { counts: new Map(c.counts), path: trace.solutionPath!, solution: true };
+    }
+    const node = position > 0 ? trace.nodeAt(position - 1) : undefined;
+    return {
+      counts: new Map(c.counts),
+      current: node !== undefined ? trace.state(node) : undefined,
+      path: node !== undefined ? trace.path(node) : [],
+      solution: false,
+    };
+  }, [run, position, stale]);
+
+  const expected: ExpectedResult | undefined = useMemo(() => {
+    const r = run?.result;
+    if (!r || !r.ok || stale || r.limitReached || !run?.trace) return undefined;
+    return { found: r.found, path: run.trace.solutionPath, cost: run.trace.solutionCost };
+  }, [run, stale]);
+
+  const warnings = useMemo(() => [...new Set(analysis.problems.flatMap((p) => p.nodes ?? []))], [analysis]);
+
+  const share = async () => {
+    const url = location.href.replace(/#.*$/, '') + makeFragment(text, algorithmId);
+    window.history.replaceState(null, '', url);
+    try {
+      await navigator.clipboard.writeText(url);
+      notify('Link copied to the clipboard');
+    } catch {
+      notify('Copy the link from the address bar');
+    }
+  };
+
+  const doExport = () => {
+    const data = exportJson({ text, algorithm: algorithmId, params: allParams, options, limit });
+    const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'hipster-problem.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const doImport = async (file: File) => {
+    const content = await file.text();
+    const r = importFile(file.name, content, model.directed);
+    if (r.error) {
+      notify(r.error);
+      return;
+    }
+    if (r.state) {
+      if (r.state.algorithm) setAlgorithmId(r.state.algorithm);
+      if (r.state.params) setAllParams(r.state.params);
+      if (r.state.options) setOptions(r.state.options);
+      if (r.state.limit) setLimit(r.state.limit);
+      if (r.state.text !== undefined) loadText(r.state.text);
+    } else if (r.text !== undefined) {
+      loadText(r.text);
+    }
+    notify(`Imported ${file.name}`);
+  };
+
+  return (
+    <div class="app">
+      <header>
+        <h1>Hipster problem designer</h1>
+        <select
+          aria-label="Examples"
+          data-testid="examples"
+          value=""
+          onChange={(e) => {
+            const value = (e.target as HTMLSelectElement).value;
+            if (value === 'new') {
+              loadText('undirected\n');
+            } else {
+              const ex = EXAMPLES.find((x) => x.id === value);
+              if (ex) {
+                loadText(ex.text);
+                setAlgorithmId(ex.algorithm);
+              }
+            }
+            setRun(undefined);
+            setTimeout(() => canvas.current?.fit(), 0);
+            (e.target as HTMLSelectElement).value = '';
+          }}
+        >
+          <option value="">Examples…</option>
+          <option value="new">New empty graph</option>
+          {EXAMPLES.map((x) => <option value={x.id} title={x.description}>{x.name}</option>)}
+        </select>
+        <button type="button" onClick={undo} title="Undo (Ctrl+Z)">Undo</button>
+        <button type="button" onClick={redo} title="Redo (Ctrl+Shift+Z)">Redo</button>
+        <button type="button" onClick={() => fileInput.current?.click()} title="Import a designer export (.json), an edge list (.csv) or text">Import</button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".json,.csv,.txt"
+          hidden
+          onChange={(e) => {
+            const f = (e.target as HTMLInputElement).files?.[0];
+            if (f) doImport(f);
+            (e.target as HTMLInputElement).value = '';
+          }}
+        />
+        <button type="button" onClick={doExport}>Export</button>
+        <button type="button" onClick={share} data-testid="share">Share link</button>
+        <span class="spacer" />
+        <a href="https://github.com/gahrae/hipster" target="_blank" rel="noopener">Hipster on GitHub</a>
+        <button type="button" onClick={() => setHelp(!help)} aria-expanded={help}>Help</button>
+      </header>
+
+      {help && <Help onClose={() => setHelp(false)} />}
+
+      <main>
+        <aside class="left">
+          <h2>Problem</h2>
+          <ProblemPanel
+            model={model}
+            analysis={analysis}
+            selection={selection}
+            onChange={applyModel}
+            onRename={(from, to) => {
+              applyModel(renameNode(model, from, to));
+              setSelection({ kind: 'node', name: to });
+            }}
+            onDelete={deleteSelection}
+          />
+          <h2>Text</h2>
+          {textHasErrors && <p class="error small">The text has errors; the canvas shows the last valid graph.</p>}
+          <TextEditor text={text} diagnostics={diagnostics} onChange={onTextChange} />
+        </aside>
+
+        <section class="center">
+          <div class="toolbar">
+            <button type="button" class={connectMode ? 'active' : ''} onClick={() => setConnectMode(!connectMode)} title="Click a state, then another one, to connect them">
+              {connectMode ? 'Connecting: click two states' : 'Connect'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const name = nextNodeName(model);
+                const m = cloneModel(model);
+                const xs = m.nodes.map((n) => n.x ?? 0);
+                const ys = m.nodes.map((n) => n.y ?? 0);
+                m.nodes.push({ name, x: xs.length ? Math.max(...xs) + 100 : 100, y: ys.length ? Math.min(...ys) : 100 });
+                applyModel(m);
+                setSelection({ kind: 'node', name });
+              }}
+            >
+              Add state
+            </button>
+            <button type="button" disabled={!selection} onClick={deleteSelection}>Delete</button>
+            <button type="button" onClick={() => canvas.current?.fit()}>Fit</button>
+            <button
+              type="button"
+              onClick={async () => {
+                const moves = await canvas.current?.layout();
+                if (!moves) return;
+                const m = cloneModel(model);
+                for (const mv of moves) {
+                  const n = findNode(m, mv.name);
+                  if (n) { n.x = mv.x; n.y = mv.y; }
+                }
+                applyModel(m);
+              }}
+            >
+              Auto layout
+            </button>
+          </div>
+          <GraphCanvas
+            model={model}
+            heuristic={analysis.heuristic}
+            selection={selection}
+            overlay={overlay}
+            warnings={warnings}
+            connectMode={connectMode}
+            onSelect={setSelection}
+            onReady={(api) => { canvas.current = api; }}
+            onAddNode={(x, y) => {
+              const name = nextNodeName(model);
+              const m = cloneModel(model);
+              m.nodes.push({ name, x, y });
+              if (!m.start) m.start = name;
+              else if (!m.goal) m.goal = name;
+              applyModel(m);
+              setSelection({ kind: 'node', name });
+            }}
+            onMoveNodes={(moves) => {
+              const m = cloneModel(model);
+              let changed = false;
+              for (const mv of moves) {
+                const n = findNode(m, mv.name);
+                if (n && (n.x !== mv.x || n.y !== mv.y)) { n.x = mv.x; n.y = mv.y; changed = true; }
+              }
+              if (changed) applyModel(m);
+            }}
+            onConnect={(from, to) => {
+              const m = cloneModel(model);
+              m.edges.push({ from, to, weight: 1 });
+              applyModel(m);
+              setSelection({ kind: 'edge', index: m.edges.length - 1 });
+            }}
+            onDelete={deleteSelection}
+          />
+        </section>
+
+        <aside class="right">
+          <div class="tabs" role="tablist">
+            <button type="button" role="tab" aria-selected={tab === 'run'} class={tab === 'run' ? 'active' : ''} onClick={() => setTab('run')}>Run</button>
+            <button type="button" role="tab" aria-selected={tab === 'code'} class={tab === 'code' ? 'active' : ''} onClick={() => setTab('code')} data-testid="code-tab">Java code</button>
+          </div>
+          {tab === 'run' ? (
+            <RunPanel
+              model={model}
+              analysis={analysis}
+              algorithm={algorithm}
+              params={params}
+              limit={limit}
+              running={running}
+              textHasErrors={textHasErrors}
+              run={run}
+              stale={stale}
+              position={position}
+              playing={playing}
+              speed={speed}
+              onAlgorithm={setAlgorithmId}
+              onParams={(p) => setAllParams({ ...allParams, [algorithm.id]: p })}
+              onLimit={(n) => setLimit(n || DEFAULT_LIMIT)}
+              onRun={startRun}
+              onCancel={() => runner.current.cancel()}
+              onPosition={(p) => { setPlaying(false); setPosition(p); }}
+              onPlay={setPlaying}
+              onSpeed={setSpeed}
+            />
+          ) : (
+            <CodePanel
+              model={model}
+              algorithm={algorithm}
+              params={params}
+              options={options}
+              expected={expected}
+              blocking={analysis.blocking}
+              onOptions={setOptions}
+            />
+          )}
+        </aside>
+      </main>
+      {toast && <div class="toast" role="status">{toast}</div>}
+    </div>
+  );
+}
+
+function Help({ onClose }: { onClose: () => void }) {
+  return (
+    <div class="help" role="dialog" aria-label="Help">
+      <button type="button" class="close" onClick={onClose} aria-label="Close help">×</button>
+      <h2>How to use the designer</h2>
+      <ol>
+        <li>Draw a graph on the canvas or type it as text. Both stay in sync.</li>
+        <li>Choose the start and the goal: select a state and click Start or Goal.</li>
+        <li>Choose an algorithm and click Run (Ctrl+Enter). Replay the search step by step.</li>
+        <li>Open "Java code" to copy the code, or download a Maven project with a JUnit test that checks the result.</li>
+      </ol>
+      <h3>Canvas</h3>
+      <ul>
+        <li>Double-click an empty spot: add a state. The first two become the start and the goal.</li>
+        <li>Shift-click a state: connect the selected state to it. Or use Connect and click two states.</li>
+        <li>Drag states to move them. Delete or Backspace removes the selection.</li>
+        <li>Ctrl+Z and Ctrl+Shift+Z: undo and redo.</li>
+      </ul>
+      <h3>Text notation</h3>
+      <pre>{`undirected            # or: directed
+A -- B 4              # edge with weight 4 (default 1)
+B -> C 2              # directed edge (in a directed graph)
+node D                # a state without edges
+start A
+goal C
+heuristic distance    # none, distance or table
+h A 5                 # heuristic value (table)
+pos A 120 40          # position on the canvas`}</pre>
+      <p>
+        Editing on the canvas rewrites the text (comments are lost). The straight-line heuristic is the distance
+        between positions, scaled down so it never overestimates the cost of an edge.
+      </p>
+      <p>
+        Searches run in the browser with Hipster's own code, compiled to JavaScript with TeaVM, so they find the
+        same paths as the generated Java code. Nothing is sent to a server; the problem is saved in this browser.
+      </p>
+    </div>
+  );
+}

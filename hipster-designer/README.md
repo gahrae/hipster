@@ -1,0 +1,87 @@
+# Hipster problem designer
+
+A web page to design a graph search problem, run Hipster's algorithms on it step by step, and get the Java
+code and a JUnit test. It is published at https://gahrae.github.io/hipster/designer/.
+
+- **Problem**: draw the graph on the canvas or type it as text; both stay in sync. Directed or undirected,
+  weighted edges, a start and a goal, and a heuristic (none, straight-line distance between the positions, or a
+  table of values). The page checks the problem: missing start or goal, unreachable goal, negative weights,
+  edges defined twice, and heuristics that overestimate the real cost.
+- **Algorithms**: the 18 graph search algorithms of Hipster, with their parameters. The ones that can't be used
+  (for example Dijkstra with negative weights) are disabled, with the reason.
+- **Run**: the search runs in a Web Worker with a step limit and a Cancel button. The result can be replayed
+  step by step: states returned by the algorithm, the path of the current state, and the solution.
+- **Code**: a Java class with the problem and the algorithm, and, after a run, a JUnit 5 test that checks the
+  path and the cost found in the page. Copy it, or download a Maven project.
+- Undo and redo, autosave in the browser, export and import (JSON, CSV edge lists, text), links that contain
+  the problem, and examples.
+
+Nothing is sent to a server.
+
+## How it works
+
+The searches don't use a JavaScript copy of the algorithms: `hipster-core` and a small facade
+(`src/main/java`) are compiled to JavaScript by [TeaVM](https://teavm.org). The facade
+(`DesignerRuntime.runGraphSearch`) receives the problem as text, builds it with `GraphBuilder` and
+`GraphSearchProblem` exactly like the generated code does, and returns every node the algorithm returns.
+So the page shows the same path as the Java code. The build checks it: see below.
+
+The page (`web/`) is TypeScript with Preact, Cytoscape.js (canvas) and CodeMirror (text), built with Vite.
+
+## Building
+
+The module is only built with the `designer` Maven profile, so the rest of Hipster needs neither a recent JDK
+nor Node.js. It needs **JDK 17 or later** (for TeaVM) and **Node.js 22.18 or later** with npm.
+
+```
+mvn install -Pdesigner
+```
+
+This runs, in `hipster-designer`:
+
+1. TeaVM: `target/teavm/hipster-runtime.js`.
+2. The JUnit tests of the facade, then the unit tests of the page (`npm test`, Vitest).
+3. The page, in `target/web` (open it with any static web server, for example `npx vite preview` in `web/`).
+4. A check of the generated code: for every example and every algorithm, the problem is run with the
+   JavaScript runtime and the Java class and test are generated with that result
+   (`npm run check:generated`); Maven then compiles them and runs the tests on the JVM
+   (`target/generated-check`). It fails if the code doesn't compile or the JVM finds a different path.
+
+`-DskipTests` skips the tests and the check.
+
+## Working on the page
+
+After building the module once (for the runtime):
+
+```
+cd hipster-designer/web
+npm run dev         # development server with hot reload
+npm test            # unit tests
+npm run build       # the page, in ../target/web
+npx playwright install chromium   # once
+npm run test:e2e    # browser tests of the built page (run npm run build first)
+```
+
+After changing the Java facade, run `mvn process-classes -Pdesigner -pl hipster-designer` to compile the
+runtime again.
+
+## Text notation
+
+```
+undirected            # or: directed
+A -- B 4              # edge with weight 4 (default 1); "A -> B 2" in a directed graph
+node D                # a state without edges
+start A
+goal C
+heuristic distance    # none, distance or table
+h A 5                 # heuristic value (table)
+pos A 120 40          # position on the canvas
+# comment
+```
+
+State names use letters, digits, `_` and `.`. Nodes without a position are placed automatically.
+
+## Generated code
+
+The Java code uses `hipster-core` 1.0.2-SNAPSHOT, which isn't published: install it with `mvn install` in a
+clone of this repository. The downloaded Maven project then runs with `mvn test`.

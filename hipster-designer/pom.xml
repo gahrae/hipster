@@ -18,6 +18,12 @@
 <!--
   Browser-based problem designer. Only built with the "designer" profile: mvn install -Pdesigner
   The Java code here is compiled to JavaScript by TeaVM, so the browser runs the real Hipster algorithms.
+  The page (web/) is built with npm, which must be installed. The build:
+  - process-classes: TeaVM writes target/teavm/hipster-runtime.js
+  - test: JUnit tests of the Java code, then the unit tests of the page (npm test)
+  - package: the page, in target/web
+  - integration-test: generates the Java code and tests for every example and algorithm, with the
+    results of the browser runtime, and runs them with Maven (target/generated-check)
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -34,6 +40,8 @@
     <properties>
         <hipster.root.dir>${project.basedir}/..</hipster.root.dir>
         <teavm.version>0.17.1</teavm.version>
+        <!-- -DskipTests also skips the npm tests and the check of the generated code -->
+        <skipTests>false</skipTests>
     </properties>
 
     <dependencies>
@@ -104,6 +112,91 @@
                             <jsModuleType>ES2015</jsModuleType>
                             <minifying>true</minifying>
                             <optimizationLevel>ADVANCED</optimizationLevel>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.5.0</version>
+                <configuration>
+                    <workingDirectory>${project.basedir}/web</workingDirectory>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>npm-ci</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <executable>npm</executable>
+                            <arguments>
+                                <argument>ci</argument>
+                                <argument>--no-audit</argument>
+                                <argument>--no-fund</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>npm-test</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skipTests}</skip>
+                            <executable>npm</executable>
+                            <arguments>
+                                <argument>test</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>npm-build</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <executable>npm</executable>
+                            <arguments>
+                                <argument>run</argument>
+                                <argument>build</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>generate-code-check</id>
+                        <phase>integration-test</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skipTests}</skip>
+                            <executable>npm</executable>
+                            <arguments>
+                                <argument>run</argument>
+                                <argument>check:generated</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>run-code-check</id>
+                        <phase>integration-test</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skipTests}</skip>
+                            <executable>${maven.home}/bin/mvn</executable>
+                            <arguments>
+                                <argument>--batch-mode</argument>
+                                <argument>--file</argument>
+                                <argument>${project.build.directory}/generated-check/pom.xml</argument>
+                                <argument>test</argument>
+                            </arguments>
                         </configuration>
                     </execution>
                 </executions>

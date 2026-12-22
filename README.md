@@ -19,6 +19,11 @@ asks a few questions about your problem and recommends an algorithm, with the re
 It is also in this repository as [`docs/algorithm-guide.html`](docs/algorithm-guide.html), which works offline when
 opened from a clone.
 
+**Try the algorithms in the browser.** The [problem designer](https://gahrae.github.io/hipster/designer/) lets you
+draw a graph (or type it as text), run any of Hipster's graph search algorithms on it step by step, and download the
+Java code with a JUnit test that checks the result. The searches run Hipster's own code, compiled to JavaScript. See
+[`hipster-designer`](hipster-designer/README.md) to build it.
+
 The current version of the library comes with some very well-known and wide used search algorithms. We're working to add more algorithms soon:
 
 * Search algorithms:

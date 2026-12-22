@@ -11,6 +11,9 @@
 .directory
 .settings/
 target/
+node_modules/
+test-results/
+playwright-report/
 
 # Netbeans specific #
 nbproject/private/
