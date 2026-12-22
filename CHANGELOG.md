@@ -20,6 +20,14 @@ LPA*, D* Lite and fringe search.
 - MultiobjectiveLS forgot the first path to each state, so it returned wrong Pareto fronts.
 - AD* crashed when its queue emptied or after edge changes, and could return wrong costs after a change.
 
+**Changes that can affect code written for 1.0.1:**
+
+- `DepthLimitedSearch` was rewritten: the constructor without a node expander type and the methods
+  `getCurrentDepth()` and `incrementCurrentDepth()` are gone, and `getPath()` returns a `List`.
+- `Hipster.createDijkstra` returns a `Dijkstra` (a subclass of `AStar`), which ignores the heuristic.
+- Hill climbing stops at the first state it can't improve, instead of moving on.
+- The library needs Java 8 or later.
+
 **Other changes:**
 
 - The library targets Java 8 (it was Java 7) and builds with JDK 11 to 25. The javadocs use the standard doclet.

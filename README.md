@@ -1,4 +1,4 @@
-![Hipster](src/main/doclava/custom/assets/hipster-template/assets/images/header-logo.png?raw=true)
+![Hipster](docs/images/hipster-logo.png)
 
 [![CI](https://github.com/gahrae/hipster/actions/workflows/maven.yml/badge.svg?branch=1.0.X)](https://github.com/gahrae/hipster/actions/workflows/maven.yml)
 [![Pages](https://github.com/gahrae/hipster/actions/workflows/pages.yml/badge.svg?branch=1.0.X)](https://github.com/gahrae/hipster/actions/workflows/pages.yml)
@@ -6,66 +6,91 @@
 
 A powerful and friendly heuristic search library implemented in Java.
 
+## About this fork
+
+This is a fork of [**Hipster4j**](https://github.com/citiususc/hipster), created by Pablo Rodríguez Mier, Adrián
+González Sieira and their colleagues at [CITIUS](https://citius.gal), University of Santiago de Compostela. Its design
+(the generic, type-safe model of problems and costs, and algorithms written as iterators) and most of its code are
+theirs, and all credit for them goes to the original authors. The original project's last release was 1.0.1 (2016);
+if you use Hipster in research, please [cite their paper](#citation).
+
+The fork builds on that work, keeping the same packages and API:
+
+- **More algorithms.** Iterative deepening DFS, uniform-cost search, greedy best-first search, weighted A*, beam
+  search, stochastic, first-choice and random-restart hill climbing, tabu search, bidirectional search, ARA*, RBFS,
+  SMA*, LPA*, D* Lite and fringe search: 16 algorithms, each with tests.
+- **Bug fixes** in depth-limited search, Dijkstra, IDA*, hill climbing, multiobjective search (wrong Pareto fronts),
+  AD* (crashes and wrong costs after edge changes), `GraphBuilder` and the predecessors of directed graphs. The
+  multiobjective and AD* fixes are checked against brute force and Dijkstra on hundreds of random graphs.
+- **An [algorithm selection guide](https://gahrae.github.io/hipster/algorithm-guide.html)** that asks a few questions
+  about your problem and recommends an algorithm, with the reasons and the code to create it.
+- **A [problem designer](https://gahrae.github.io/hipster/designer/)** in the browser: draw a graph or a grid (or a
+  sliding puzzle, N-Queens, a graph with two costs), run any algorithm step by step on Hipster's own code compiled to
+  JavaScript, compare algorithms, see LPA*, D* Lite and AD* repair a path, and download a Maven project with the Java
+  code and a JUnit test.
+- **A modern build.** The library targets Java 8 (it was Java 7) and builds with JDK 11 to 25. Releases are published
+  through [JitPack](https://jitpack.io/#gahrae/hipster). The javadoc is on
+  [GitHub Pages](https://gahrae.github.io/hipster/javadoc/).
+
+The [change log](CHANGELOG.md) lists every change since 1.0.1, including the few that can affect code written for it.
+
 ## What's Hipster4j?
 
-The aim of Hipster4j is to provide an easy to use yet powerful and flexible type-safe Java library for heuristic search. 
-Hipster relies on a flexible model with generic operators that allow you to reuse and change the behavior of the algorithms very easily. Algorithms are also implemented in an iterative way, avoiding recursion. This has many benefits: full control over the search, access to the internals at runtime or a better and clear scale-out for large search spaces using the heap memory.
+The aim of Hipster4j is to provide an easy to use yet powerful and flexible type-safe Java library for heuristic search.
+Hipster relies on a flexible model with generic operators that allow you to reuse and change the behavior of the
+algorithms very easily. Algorithms are also implemented in an iterative way, avoiding recursion. This has many
+benefits: full control over the search, access to the internals at runtime or a better and clear scale-out for large
+search spaces using the heap memory.
 
-You can use Hipster4j to solve from simple graph search problems to more advanced state-space search problems where the state space is complex and weights are not just double values but custom defined costs.
+You can use Hipster4j to solve from simple graph search problems to more advanced state-space search problems where
+the state space is complex and weights are not just double values but custom defined costs.
 
-## Features
+## Algorithms
 
-**Not sure which algorithm to use?** The [algorithm selection guide](https://gahrae.github.io/hipster/algorithm-guide.html)
-asks a few questions about your problem and recommends an algorithm, with the reasons and the code to create it.
-It is also in this repository as [`docs/algorithm-guide.html`](docs/algorithm-guide.html), which works offline when
-opened from a clone.
+**Not sure which one to use?** The [algorithm selection guide](https://gahrae.github.io/hipster/algorithm-guide.html)
+recommends one from a few questions about your problem. It is also in this repository as
+[`docs/algorithm-guide.html`](docs/algorithm-guide.html), which works offline. To try them, open the
+[problem designer](https://gahrae.github.io/hipster/designer/) (see [`hipster-designer`](hipster-designer/README.md)
+to build it).
 
-**Try the algorithms in the browser.** The [problem designer](https://gahrae.github.io/hipster/designer/) lets you
-draw a graph (or type it as text), run any of Hipster's graph search algorithms on it step by step, and download the
-Java code with a JUnit test that checks the result. The searches run Hipster's own code, compiled to JavaScript. See
-[`hipster-designer`](hipster-designer/README.md) to build it.
-
-The current version of the library comes with some very well-known and wide used search algorithms. We're working to add more algorithms soon:
-
-* Search algorithms:
-    * Uninformed search:
-        * DFS: Depth-First-Search.
-        * BFS: Breadth-First-Search.
-        * DLS: Depth-Limited-Search.
-        * IDDFS: Iterative-Deepening-Depth-First-Search.
-        * Dijkstra's algorithm, also known as Uniform-Cost Search (UCS).
-        * Bellman-Ford.
-        * Bidirectional search (bidirectional Dijkstra).
-    * Informed search:
-        * Greedy Best-First Search.
-        * Beam Search.
-        * A star (A*).
-        * Weighted A*: faster, with solutions at most `weight` times the optimal cost.
-        * IDA star (IDA*), Iterative Deepening A*.
-        * Fringe Search.
-        * RBFS: Recursive Best-First Search.
-        * SMA*: Simplified Memory-Bounded A*.
-        * ARA*: Anytime Repairing A*.
-        * AD star (AD*): Anytime Dynamic A*.
-        * LPA*: Lifelong Planning A*.
-        * D* Lite.
-    * Local search:
-        * Hill-Climbing.
-        * Enforced-Hill-Climbing.
-        * Stochastic, First-Choice and Random-Restart Hill-Climbing.
-        * Simulated Annealing.
-        * Tabu Search.
-    * Multiobjective search
-        * Multiobjective LS algorithm. Original paper: Martins, E. D. Q. V., & Santos, J. L. E. (1999). *"The labeling algorithm for the multiobjective shortest path problem"*. <i>Departamento de Matematica, Universidade de Coimbra, Portugal, Tech. Rep. TR-99/005</i> ([see an example](https://github.com/citiususc/hipster/wiki/Multiobjective-Search-with-Hipster-and-TinkerPop-Blueprints))
-* 3rd party adapters:
-    * [Java Universal/Graph (JUNG)](http://jung.sourceforge.net/) adapter.
-
-If you don't find the algorithm or the feature you are looking for, please consider contributing to Hipster!. You can open a new issue or better fork this repository and create a pull request with your contribution.
+* Uninformed search:
+    * DFS: Depth-First Search.
+    * BFS: Breadth-First Search.
+    * DLS: Depth-Limited Search.
+    * IDDFS: Iterative Deepening Depth-First Search. *(new in this fork)*
+    * Dijkstra's algorithm, also known as Uniform-Cost Search (UCS *(new in this fork)*).
+    * Bellman-Ford.
+    * Bidirectional search (bidirectional Dijkstra). *(new in this fork)*
+* Informed search:
+    * Greedy Best-First Search. *(new in this fork)*
+    * Beam Search. *(new in this fork)*
+    * A* (A star).
+    * Weighted A*: faster, with solutions at most `weight` times the optimal cost. *(new in this fork)*
+    * IDA*: Iterative Deepening A*.
+    * Fringe Search. *(new in this fork)*
+    * RBFS: Recursive Best-First Search. *(new in this fork)*
+    * SMA*: Simplified Memory-Bounded A*. *(new in this fork)*
+* Anytime and incremental search:
+    * ARA*: Anytime Repairing A*. *(new in this fork)*
+    * AD*: Anytime Dynamic A*.
+    * LPA*: Lifelong Planning A*. *(new in this fork)*
+    * D* Lite. *(new in this fork)*
+* Local search:
+    * Hill climbing and enforced hill climbing.
+    * Stochastic, first-choice and random-restart hill climbing. *(new in this fork)*
+    * Simulated annealing.
+    * Tabu search. *(new in this fork)*
+* Multiobjective search:
+    * Multiobjective LS. Original paper: Martins, E. D. Q. V., & Santos, J. L. E. (1999). *"The labeling algorithm for
+      the multiobjective shortest path problem"*. Departamento de Matematica, Universidade de Coimbra, Portugal, Tech.
+      Rep. TR-99/005 ([example](hipster-examples/src/main/java/es/usc/citius/hipster/examples/BlueprintsGraphMultiobjectiveSearch.java)).
+* Third-party adapters:
+    * [Java Universal Network/Graph (JUNG)](https://jung.sourceforge.net/) and TinkerPop Blueprints graphs.
 
 ## Getting started
 
-This fork is published through [JitPack](https://jitpack.io/#gahrae/hipster), which builds it from the tags of
-this repository. Add the JitPack repository and the dependency to your `pom.xml`:
+Releases of this fork are published through [JitPack](https://jitpack.io/#gahrae/hipster), which builds them from the
+tags of this repository. Add the JitPack repository and the dependency to your `pom.xml`:
 
 ```xml
 <repositories>
@@ -86,10 +111,10 @@ this repository. Add the JitPack repository and the dependency to your `pom.xml`
 ```
 
 With Gradle: `maven { url 'https://jitpack.io' }` in the repositories, and
-`implementation 'com.github.gahrae.hipster:hipster-core:v1.1.0'`. See the [change log](CHANGELOG.md) for what changed
-since the last release of the original project (1.0.1, `es.usc.citius.hipster:hipster-all:1.0.1` on Maven Central).
+`implementation 'com.github.gahrae.hipster:hipster-core:v1.1.0'`. The original project's last release,
+`es.usc.citius.hipster:hipster-all:1.0.1`, is still on Maven Central.
 
-#### Quick Example
+### Quick example
 
 Let's solve the graph used in [this Wikipedia article](http://en.wikipedia.org/wiki/Shortest_path_problem)
 about Shortest paths.
@@ -138,10 +163,10 @@ Total number of iterations: 6
  - Search information: 
 	WeightedNode{state=F, cost=20.0, estimation=0.0, score=20.0}`
 
-But that's not all. Hipster comes with different problem examples
-that illustrate how Hipster can be used to solve a [wide variety of problems](https://github.com/citiususc/hipster/tree/0c0ec9cb5087fede9930a6efbd5126afd69896ac/hipster-examples/src/main/java/es/usc/citius/hipster/examples) (not only graph search).
+The [examples module](hipster-examples/src/main/java/es/usc/citius/hipster/examples) shows how Hipster solves a wide
+variety of problems, not only graph search: the 8-puzzle, N-Queens, mazes, multiobjective graphs and more.
 
-#### Building from source
+## Building from source
 
 Hipster runs on Java 8 or later. Building it needs JDK 11 or later (CI builds with JDK 11, 17, 21 and 25):
 
@@ -149,7 +174,10 @@ Hipster runs on Java 8 or later. Building it needs JDK 11 or later (CI builds wi
 mvn install
 ```
 
-#### Maze visualizer
+The problem designer is built with `mvn install -Pdesigner`, which also needs Node.js: see
+[`hipster-designer`](hipster-designer/README.md). To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### Maze visualizer
 
 The examples include a small Swing application that shows step by step how the algorithms explore a maze.
 Choose a maze (or edit it in the text area) and an algorithm, then press *Start*. Untick *Realtime printing*
@@ -173,14 +201,20 @@ finds the walls when it is next to them:
 mvn -pl hipster-examples exec:java -Dexec.mainClass=es.usc.citius.hipster.examples.IncrementalMazeSearchExample
 ```
 
-## What's next?
+## Learn more
 
-If you want to learn how to solve a problem by searching with Hipster, check the [wiki](https://github.com/citiususc/hipster/wiki) and the [JavaDoc documentation](http://www.hipster4j.org/hipster-javadocs).
-We also suggest you to check [this presentation](https://speakerdeck.com/pablormier/hipster-an-open-source-java-library-for-heuristic-search) for a quick introduction.
+- The [javadoc of hipster-core](https://gahrae.github.io/hipster/javadoc/).
+- The [algorithm selection guide](https://gahrae.github.io/hipster/algorithm-guide.html) and the
+  [problem designer](https://gahrae.github.io/hipster/designer/), whose downloaded projects are small, complete examples.
+- [This presentation](https://speakerdeck.com/pablormier/hipster-an-open-source-java-library-for-heuristic-search) by
+  Pablo Rodríguez Mier, a quick introduction to Hipster's model.
+- The [original repository](https://github.com/citiususc/hipster), with the history and the issues of the project
+  before this fork.
 
-## License & Citation
+## License and citation
 
-This software is licensed under the Apache 2 license, quoted below.
+Hipster4j and this fork are licensed under the Apache 2 license, quoted below. The copyright of the original work
+belongs to its authors at CITIUS; the changes in this fork are under the same license.
 
     Copyright 2013 Centro de Investigación en Tecnoloxías da Información (CITIUS),
     University of Santiago de Compostela (USC).
@@ -201,7 +235,8 @@ This software is licensed under the Apache 2 license, quoted below.
 
 ### Citation
 
-This library was presented in the "9th Iberian Conference on Information Systems and Technologies (CISTI), 2014". If you use this library in your research projects, we encourage you to please cite our work: 
+Hipster was presented at the 9th Iberian Conference on Information Systems and Technologies (CISTI), 2014. If you use
+it in your research, please cite the original authors' paper:
 
 > Rodriguez-Mier, P., Gonzalez-Sieira, A., Mucientes, M., Lama, M. & Bugarin, A. (2014). **Hipster: An Open Source Java Library for Heuristic Search**. _9th Iberian Conference on Information Systems and Technologies (CISTI)_.
 
