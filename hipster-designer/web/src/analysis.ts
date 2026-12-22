@@ -16,6 +16,8 @@ export interface Analysis {
   negativeWeights: boolean;
   goalReachable: boolean;
   heuristic: Record<string, number>;
+  /** The heuristic overestimates the real cost for some state (only checked up to 2000 states). */
+  overestimates: boolean;
 }
 
 function reachable(model: GraphModel, from: string): Set<string> {
@@ -100,8 +102,10 @@ export function analyse(model: GraphModel): Analysis {
     }
   }
   // The grid heuristic never overestimates (it uses the lowest cell cost)
+  let overestimating = false;
   if (model.heuristic !== 'none' && !grid) {
     const over = overestimates(model, heuristic);
+    overestimating = over.length > 0;
     if (over.length) {
       const list = over.slice(0, 5).map((o) => `${o.state} (${o.estimate} > ${o.cost})`).join(', ');
       problems.push({
@@ -112,7 +116,9 @@ export function analyse(model: GraphModel): Analysis {
     }
   }
 
-  return { problems, blocking: problems.some((p) => p.severity === 'error'), negativeWeights, goalReachable, heuristic };
+  return {
+    problems, blocking: problems.some((p) => p.severity === 'error'), negativeWeights, goalReachable, heuristic, overestimates: overestimating,
+  };
 }
 
 export interface Availability {

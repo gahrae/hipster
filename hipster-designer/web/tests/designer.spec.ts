@@ -191,3 +191,39 @@ test('reports grid errors in the text', async ({ page }) => {
   await expect(page.getByText('There is more than one S: the grid has one start')).toBeVisible();
   await expect(page.getByTestId('run')).toBeDisabled();
 });
+
+test('opens with the algorithm chosen in the algorithm guide', async ({ page }) => {
+  await page.goto('/#a=dijkstra');
+  await expect(page.getByTestId('algorithm')).toHaveValue('dijkstra');
+  await expect(page.locator('.cm-content')).toContainText('Arad');
+  await page.getByTestId('run').click();
+  await expect(page.getByTestId('result-summary')).toContainText('Path found: cost 418');
+  // and the other way: the guide link says what the designer knows
+  await expect(page.getByTestId('guide-link')).toHaveAttribute('href',
+    '../algorithm-guide.html#goal=path&changes=static&costs=positive&heuristic=admissible&memory=plenty&backward=yes&from=designer');
+});
+
+test.describe('algorithm guide', () => {
+  const guide = 'file://' + new URL('../../../docs/algorithm-guide.html', import.meta.url).pathname;
+
+  test('starts with the answers from the designer and links back to it', async ({ page }) => {
+    await page.goto(guide + '#goal=path&changes=static&costs=positive&heuristic=admissible&memory=plenty&backward=yes&from=designer');
+    await expect(page.getByText('Some answers come from your problem')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'How good must the path be?' })).toBeVisible();
+    await page.locator('.option', { hasText: 'The cheapest path, guaranteed' }).click();
+    await expect(page.locator('#result-title')).toContainText('A*');
+    await expect(page.getByRole('link', { name: 'Open A* in the problem designer' }).first())
+      .toHaveAttribute('href', 'https://gahrae.github.io/hipster/designer/#a=astar');
+    await expect(page.getByRole('link', { name: 'Try A* in the designer' })).toHaveAttribute('href', 'https://gahrae.github.io/hipster/designer/#a=astar');
+    // Going back asks the last question that was answered from the designer
+    await page.getByRole('button', { name: '← Back' }).click();
+    await expect(page.locator('#question-title')).toBeVisible();
+  });
+
+  test('links the table to the designer', async ({ page }) => {
+    await page.goto(guide);
+    await page.getByText('All algorithms at a glance').click();
+    const row = page.locator('#table tr', { hasText: 'Greedy' }).first();
+    await expect(row.getByRole('link', { name: 'Open' })).toHaveAttribute('href', 'https://gahrae.github.io/hipster/designer/#a=gbfs');
+  });
+});

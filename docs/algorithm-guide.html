@@ -89,6 +89,10 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .code { background: var(--code-bg); padding: 14px; overflow-x: auto; margin: 0; line-height: 1.45; }
 .small { font-size: .88rem; color: var(--muted); }
 .try { background: var(--accent-soft); border-radius: 10px; padding: 10px 14px; }
+  .from-designer { background: var(--accent-soft); border-radius: 10px; padding: 8px 14px; margin: 0 0 12px; }
+  .designer-link { font-weight: 600; }
+  .button-link { display: inline-block; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--accent); text-decoration: none; }
+  .muted { color: var(--muted); }
 .alt { border-top: 1px solid var(--border); padding: 10px 0; }
 .alt:first-of-type { border-top: none; }
 .alt summary { cursor: pointer; }
@@ -902,6 +906,22 @@ if (typeof module !== 'undefined') {
   var view = document.getElementById('view');
   var progress = document.getElementById('progress');
   var progressBar = document.getElementById('progress-bar');
+  // Answers given in the address that the guide hasn't reached yet (for example from the designer)
+  var prefill = {};
+
+  // Algorithms of the problem designer, by the id the guide uses
+  var DESIGNER_IDS = {
+    bfs: 'bfs', dfs: 'dfs', dls: 'dls', iddfs: 'iddfs', dijkstra: 'dijkstra', bellmanford: 'bellmanford',
+    bidirectional: 'bidirectional', astar: 'astar', fringe: 'fringe', idastar: 'idastar', rbfs: 'rbfs', sma: 'smastar',
+    greedy: 'gbfs', weighted: 'wastar', beam: 'beam', arastar: 'arastar', lpa: 'lpastar', dstarlite: 'dstarlite'
+  };
+  var DESIGNER = window.location.protocol === 'file:' ? 'https://gahrae.github.io/hipster/designer/' : 'designer/';
+
+  function designerLink(id, text) {
+    var target = DESIGNER_IDS[id];
+    if (!target) return null;
+    return el('a', {href: DESIGNER + '#a=' + target, 'class': 'designer-link', text: text});
+  }
 
   function el(tag, attrs, children) {
     var node = document.createElement(tag);
@@ -922,6 +942,9 @@ if (typeof module !== 'undefined') {
   // Answers are kept in the address (#goal=path&costs=equal) so a result can be shared or bookmarked
   function saveHash() {
     var parts = history.map(function (id) { return id + '=' + answers[id]; });
+    for (var key in prefill) {
+      if (prefill.hasOwnProperty(key) && history.indexOf(key) < 0) parts.push(key + '=' + prefill[key]);
+    }
     var url = window.location.pathname + window.location.search + (parts.length ? '#' + parts.join('&') : '');
     if (window.history && window.history.replaceState) {
       window.history.replaceState(null, '', url);
@@ -931,22 +954,32 @@ if (typeof module !== 'undefined') {
   function loadHash() {
     answers = {};
     history = [];
+    prefill = {};
     var hash = window.location.hash.replace(/^#/, '');
     if (!hash) return;
-    var given = {};
     hash.split('&').forEach(function (part) {
       var kv = part.split('=');
-      if (kv.length === 2) given[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1]);
+      if (kv.length === 2) prefill[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1]);
     });
-    // Replay the answers in order, keeping only valid ones
+    applyPrefill();
+  }
+
+  // Answers the next questions with the answers given in advance, in order, while they are valid
+  function applyPrefill() {
     var q;
     while ((q = G.nextQuestion(answers)) !== null) {
-      var value = given[q.id];
+      var value = prefill[q.id];
       var valid = q.options.some(function (o) { return o.value === value; });
       if (!valid) break;
       answers[q.id] = value;
       history.push(q.id);
     }
+  }
+
+  function fromDesigner() {
+    if (prefill.from !== 'designer') return null;
+    return el('p', {'class': 'from-designer'}, ['Some answers come from your problem in the ',
+      el('a', {href: DESIGNER, text: 'problem designer'}), '. Change them under “Your answers”.']);
   }
 
   function answer(id, value) {
@@ -958,13 +991,17 @@ if (typeof module !== 'undefined') {
     }
     answers[id] = value;
     history.push(id);
+    applyPrefill();
     saveHash();
     render(true);
   }
 
   function back() {
     var last = history.pop();
-    if (last) delete answers[last];
+    if (last) {
+      delete answers[last];
+      delete prefill[last];
+    }
     saveHash();
     render(true);
   }
@@ -972,6 +1009,7 @@ if (typeof module !== 'undefined') {
   function restart() {
     answers = {};
     history = [];
+    prefill = {};
     saveHash();
     render(true);
   }
@@ -979,6 +1017,7 @@ if (typeof module !== 'undefined') {
   function goTo(id) {
     var index = history.indexOf(id);
     if (index < 0) return;
+    delete prefill[id];
     history.slice(index).forEach(function (later) { delete answers[later]; });
     history = history.slice(0, index);
     saveHash();
@@ -1044,6 +1083,8 @@ if (typeof module !== 'undefined') {
       nav
     ]);
     view.innerHTML = '';
+    var note = fromDesigner();
+    if (note) view.appendChild(note);
     view.appendChild(card);
     var s = summary();
     if (s) view.appendChild(s);
@@ -1107,6 +1148,10 @@ if (typeof module !== 'undefined') {
       parts.push(el('p', {'class': 'try'}, ['Watch it in the maze visualizer: choose ', el('strong', {text: alg.visualizer}),
         '. ', el('a', {href: 'https://github.com/gahrae/hipster#maze-visualizer', target: '_blank', rel: 'noopener', text: 'How to launch it'}), '.']));
     }
+    var designer = designerLink(id, 'Open ' + alg.name + ' in the problem designer');
+    if (designer) {
+      parts.push(el('p', {'class': 'try'}, [designer, ': run it step by step on your own graph or grid, or on an example, and get the Java code.']));
+    }
     parts.push(el('p', {'class': 'small'}, [el('a', {href: alg.link, target: '_blank', rel: 'noopener', text: 'Read more about ' + alg.name + ' ↗'})]));
     return parts;
   }
@@ -1141,9 +1186,12 @@ if (typeof module !== 'undefined') {
       });
     }
 
+    var tryIt = designerLink(r.primary, 'Try ' + alg.name + ' in the designer');
+    if (tryIt) tryIt.setAttribute('class', 'designer-link button-link');
     var nav = el('div', {'class': 'nav'}, [
       el('button', {'class': 'secondary', type: 'button', text: '← Back', onclick: back}),
       el('button', {'class': 'primary', type: 'button', text: 'Start over', onclick: restart}),
+      tryIt,
       el('button', {'class': 'link', type: 'button', text: 'Copy a link to this result', onclick: function (e) {
         var button = e.target;
         copy(window.location.href, function (ok) {
@@ -1153,6 +1201,8 @@ if (typeof module !== 'undefined') {
       }})
     ]);
     view.innerHTML = '';
+    var note = fromDesigner();
+    if (note) view.appendChild(note);
     view.appendChild(card);
     if (alts) view.appendChild(alts);
     var s = summary();
@@ -1179,7 +1229,7 @@ if (typeof module !== 'undefined') {
     ];
     var body = el('tbody');
     groups.forEach(function (g) {
-      body.appendChild(el('tr', {'class': 'group'}, [el('th', {colspan: '5', scope: 'colgroup', text: g[0]})]));
+      body.appendChild(el('tr', {'class': 'group'}, [el('th', {colspan: '6', scope: 'colgroup', text: g[0]})]));
       g[1].forEach(function (id) {
         var a = G.ALGORITHMS[id];
         body.appendChild(el('tr', null, [
@@ -1187,7 +1237,8 @@ if (typeof module !== 'undefined') {
           el('td', {text: a.summary}),
           el('td', {text: a.optimal}),
           el('td', {text: a.heuristic}),
-          el('td', {text: a.memory})
+          el('td', {text: a.memory}),
+          el('td', null, [designerLink(id, 'Open') || el('span', {'class': 'muted', text: '—', title: 'Not in the designer yet'})])
         ]));
       });
     });
@@ -1195,7 +1246,7 @@ if (typeof module !== 'undefined') {
       el('thead', null, [el('tr', null, [
         el('th', {scope: 'col', text: 'Algorithm'}), el('th', {scope: 'col', text: 'What it does'}),
         el('th', {scope: 'col', text: 'Cheapest path?'}), el('th', {scope: 'col', text: 'Estimate'}),
-        el('th', {scope: 'col', text: 'Memory'})])]),
+        el('th', {scope: 'col', text: 'Memory'}), el('th', {scope: 'col', text: 'Designer'})])]),
       body]);
     document.getElementById('table').appendChild(el('div', {'class': 'table-wrap'}, [table]));
   }

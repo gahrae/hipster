@@ -161,7 +161,13 @@ export function App() {
   useEffect(() => {
     const onHash = () => {
       const shared = readFragment(location.hash);
-      if (shared.text === undefined) return;
+      if (shared.text === undefined) {
+        if (shared.algorithm && algorithmById(shared.algorithm)) {
+          setAlgorithmId(shared.algorithm);
+          setTab('run');
+        }
+        return;
+      }
       loadText(shared.text);
       if (shared.algorithm && algorithmById(shared.algorithm)) setAlgorithmId(shared.algorithm);
       setRun(undefined);

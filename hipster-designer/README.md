@@ -18,6 +18,9 @@ code and a JUnit test. It is published at https://gahrae.github.io/hipster/desig
   in a loop), and, after a run, a JUnit 5 test that checks that the path is valid and, for optimal algorithms,
   has the cost found in the page. The Maven project download also has a README with how to run it and a link
   that opens the problem in the page again. Copy it, or download a Maven project.
+- **Algorithm guide**: "Help me choose" opens the [algorithm guide](https://gahrae.github.io/hipster/algorithm-guide.html)
+  with the answers the page can tell from the problem (costs, heuristic); the guide's recommendations and its table
+  of algorithms open the page with that algorithm selected (`#a=astar`).
 - Undo and redo, autosave in the browser, export and import (JSON, CSV edge lists, text), links that contain
   the problem, and examples.
 

@@ -55,6 +55,8 @@ export function initialState(): SavedState {
       algorithm: shared.algorithm && ALGORITHMS.some((a) => a.id === shared.algorithm) ? shared.algorithm : base.algorithm,
     };
   }
+  // A link with only an algorithm (from the algorithm guide) keeps the problem
+  if (shared.algorithm && ALGORITHMS.some((a) => a.id === shared.algorithm)) return { ...base, algorithm: shared.algorithm };
   return base;
 }
 

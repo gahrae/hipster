@@ -1,6 +1,7 @@
 import { ALGORITHMS, type AlgorithmDef, type ParamValues, cleanParams } from '../algorithms.ts';
 import { type Analysis, availability } from '../analysis.ts';
 import type { GraphModel } from '../model.ts';
+import { guideLink } from '../guide.ts';
 import { formatNumber } from '../notation.ts';
 import type { RunResult, Trace } from '../trace.ts';
 
@@ -78,7 +79,8 @@ export function RunPanel(p: Props) {
       </p>
       {avail.note && <p class={avail.enabled ? 'hint' : 'error'}>{avail.note}</p>}
       <p class="hint">
-        Not sure? <a href="../algorithm-guide.html" target="_blank" rel="noopener">Help me choose</a>
+        Not sure? <a href={guideLink(p.model, p.analysis)} target="_blank" rel="noopener" data-testid="guide-link">Help me choose</a>
+        {' '}(the guide starts with what it can tell from this problem)
       </p>
 
       {def.params.map((d) => (
