@@ -155,4 +155,40 @@ public class GraphBuilderTest {
 
     }
 
+    // Each connection keeps its own edge. Defining an edge twice used to set the value of the first
+    // connection twice and leave the second one with a placeholder edge (an Object)
+    @Test
+    public void testEdgeDefinedTwice() {
+        HipsterDirectedGraph<String, Double> graph = GraphBuilder.<String, Double>create()
+                .connect("A").to("B").withEdge(1d)
+                .connect("A").to("B").withEdge(2d)
+                .createDirectedGraph();
+        Set<Double> values = new HashSet<Double>();
+        for (GraphEdge<String, Double> edge : graph.outgoingEdgesOf("A")) {
+            values.add(edge.getEdgeValue());
+        }
+        assertEquals(new HashSet<Double>(Arrays.asList(1d, 2d)), values);
+    }
+
+    // Setting an edge value used to scan every connection added so far, so this took minutes
+    @Test(timeout = 10000)
+    public void testLargeGraphIsBuiltQuickly() {
+        int size = 200;
+        GraphBuilder<String, Double> builder = GraphBuilder.create();
+        for (int x = 0; x < size; x++) {
+            for (int y = 0; y < size; y++) {
+                if (x + 1 < size) builder.connect(x + "," + y).to((x + 1) + "," + y).withEdge(1d);
+                if (y + 1 < size) builder.connect(x + "," + y).to(x + "," + (y + 1)).withEdge(2d);
+            }
+        }
+        HipsterDirectedGraph<String, Double> graph = builder.createDirectedGraph();
+        int edges = 0;
+        double total = 0;
+        for (GraphEdge<String, Double> edge : graph.edges()) {
+            edges++;
+            total += edge.getEdgeValue();
+        }
+        assertEquals(2 * size * (size - 1), edges);
+        assertEquals(3d * size * (size - 1), total, 0d);
+    }
 }

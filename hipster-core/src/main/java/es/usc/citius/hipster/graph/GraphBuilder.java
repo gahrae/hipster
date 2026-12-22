@@ -16,7 +16,7 @@
 
 package es.usc.citius.hipster.graph;
 
-import java.util.LinkedList;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -86,9 +86,14 @@ public class GraphBuilder<V, E> {
             return vertex2.equals(that.vertex2);
 
         }
+
+        @Override
+        public int hashCode() {
+            return 31 * vertex1.hashCode() + vertex2.hashCode();
+        }
     }
 
-    private List<Connection> connections = new LinkedList<Connection>();
+    private List<Connection> connections = new ArrayList<Connection>();
 
     private GraphBuilder() {}
 
@@ -158,21 +163,17 @@ public class GraphBuilder<V, E> {
 
         public class Vertex2 {
             V vertex2;
+            // Connection created by this call to to(), whose edge withEdge sets
+            private final Connection connection;
 
             private Vertex2(V vertex) {
                 this.vertex2 = vertex;
-                connections.add(new Connection(vertex1, vertex2));
+                this.connection = new Connection(vertex1, vertex2);
+                connections.add(connection);
             }
 
             public GraphBuilder<V, E> withEdge(E edge) {
-                Connection connection = new Connection(vertex1, vertex2);
-                int connectionIndex = connections.indexOf(connection);
-                if(connectionIndex != -1 ) {
-                    connections.get(connectionIndex).setEdge(edge);
-                } else {
-                    connection.setEdge(edge);
-                    connections.add(connection);
-                }
+                connection.setEdge(edge);
                 return GraphBuilder.this;
             }
         }
