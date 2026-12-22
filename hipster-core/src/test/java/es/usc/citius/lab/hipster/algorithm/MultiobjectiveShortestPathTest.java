@@ -24,6 +24,12 @@ import es.usc.citius.hipster.model.function.impl.BinaryOperation;
 import es.usc.citius.hipster.graph.HipsterDirectedGraph;
 import org.junit.Test;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.Assert.assertEquals;
+
 /**
  * @author Pablo Rodríguez Mier <<a href="mailto:pablo.rodriguez.mier@usc.es">pablo.rodriguez.mier@usc.es</a>>
  */
@@ -122,8 +128,13 @@ public class MultiobjectiveShortestPathTest {
         // Create our custom binary operation:
         BinaryOperation<Cost> bf = new BinaryOperation<Cost>(f, identity, max);
 
-        System.out.println(Hipster.createMultiobjectiveLS(GraphSearchProblem.startingFrom("v1").in(graph).useGenericCosts(bf).build()).search("v6"));
+        List<List<String>> paths = Hipster.createMultiobjectiveLS(GraphSearchProblem.startingFrom("v1").in(graph)
+                .useGenericCosts(bf).build()).search("v6").getOptimalPaths();
 
-        // TODO; Add solution verification
+        // v1-v2-v6 costs (9, 3) and v1-v3-v4-v6 costs (4, 10); the other paths cost (11, 4) and (10, 6)
+        Set<List<String>> expected = new HashSet<List<String>>();
+        expected.add(java.util.Arrays.asList("v1", "v2", "v6"));
+        expected.add(java.util.Arrays.asList("v1", "v3", "v4", "v6"));
+        assertEquals(expected, new HashSet<List<String>>(paths));
     }
 }

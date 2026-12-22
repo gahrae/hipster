@@ -56,13 +56,15 @@ public class MultiobjectiveLS<A,S,C extends Comparable<C>,N extends HeuristicNod
     public class Iterator implements java.util.Iterator<N> {
         protected Queue<N> queue = new LinkedList<N>();
         public Map<S, Collection<N>> nonDominated;
-        //auxiliary variable which stores an empty list to avoid nullable values in code
-        private final Collection<N> EMPTYLIST = new ArrayList<N>();
 
         protected Iterator(){
             queue = new PriorityQueue<N>();
             this.nonDominated = new HashMap<S, Collection<N>>();
             this.queue.add(initialNode);
+            // The empty path is the only non-dominated path to the start, so paths back to it are discarded
+            Collection<N> start = new ArrayList<N>();
+            start.add(initialNode);
+            this.nonDominated.put(initialNode.state(), start);
         }
 
         public boolean hasNext() {
@@ -82,16 +84,18 @@ public class MultiobjectiveLS<A,S,C extends Comparable<C>,N extends HeuristicNod
             // Finally, the node that contains the goal state t, contains
             // the set of all non-dominated paths from s to t.
             N current = queue.poll();
+            // A path that became dominated while it waited in the queue isn't extended: its
+            // extensions are dominated by the extensions of the path that dominates it
+            Collection<N> currentNd = nonDominated.get(current.state());
+            if (currentNd != null && !currentNd.contains(current)) return current;
             // Take successors
             for (N candidate : nodeExpander.expand(current)) {
                 // Take non-dominated (nd) nodes associated to the current state
-                // (i.e., all non-dominated paths from start to currentState
-                Collection<N> ndNodes = EMPTYLIST;
-                if(!nonDominated.containsKey(candidate.state())){
-                    nonDominated.put(candidate.state(), new ArrayList<N>());
-                }
-                else{
-                    ndNodes = nonDominated.get(candidate.state());
+                // (i.e., all non-dominated paths from start to currentState)
+                Collection<N> ndNodes = nonDominated.get(candidate.state());
+                if (ndNodes == null) {
+                    ndNodes = new ArrayList<N>();
+                    nonDominated.put(candidate.state(), ndNodes);
                 }
                 // Check if the node is non-dominated
                 if (!isDominated(candidate, ndNodes)) {

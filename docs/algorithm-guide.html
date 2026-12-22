@@ -651,7 +651,7 @@ var Guide = (function () {
     if (a.goal === 'multi') {
       pick('multiobjective');
       why('With several costs there is usually no single best route: one is faster, another shorter. Multiobjective LS finds every route that no other route beats on all the costs at once.');
-      careful('The costs must be a type that holds all the objectives and compares them by dominance; see the BlueprintsGraphMultiobjectiveSearch example.');
+      careful('The costs must be a type that holds all the objectives and compares them by dominance: compareTo is negative when a cost is no worse on every objective and better on one, positive the other way round, and 0 otherwise. See the BlueprintsGraphMultiobjectiveSearch example.');
       careful('The number of such routes can grow quickly with the number of objectives.');
       alt('dijkstra', 'if you can combine the costs into one (for example a weighted sum)');
       return r;
