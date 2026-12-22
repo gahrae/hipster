@@ -1,4 +1,5 @@
-# Builds the GitHub Pages site: the algorithm guide (docs/) and the problem designer (designer/).
+# Builds the GitHub Pages site: the algorithm guide (docs/), the problem designer (designer/) and the javadoc of
+# hipster-core (javadoc/).
 name: GitHub Pages
 
 on:
@@ -51,6 +52,7 @@ jobs:
           mkdir site
           cp -r docs/. site/
           cp -r hipster-designer/target/web site/designer
+          cp -r hipster-core/target/reports/apidocs site/javadoc
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
