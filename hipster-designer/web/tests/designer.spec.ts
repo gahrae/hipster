@@ -284,3 +284,30 @@ test('draws the paths of several algorithms on a grid', async ({ page }) => {
   await expect(page.getByTestId('compare-table').locator('tbody tr')).toHaveCount(6);
   await page.getByLabel('Draw every path on the grid').check();
   await expect(page.locator('.swatch')).toHaveCount(6);});
+
+test('repairs the path with LPA* after a road gets longer', async ({ page }) => {
+  await page.getByTestId('algorithm').selectOption('lpastar');
+  await page.getByTestId('run').click();
+  await expect(page.getByTestId('result-path')).toHaveText('Arad → Sibiu → Rimnicu_Vilcea → Pitesti → Bucharest');
+  const text = await page.evaluate(() => (document.querySelector('.cm-content') as HTMLElement).innerText);
+  await setText(page, text.replace('Bucharest -- Pitesti 101', 'Bucharest -- Pitesti 500'));
+  await expect(page.getByTestId('replan-box')).toBeVisible();
+  await page.getByTestId('replan').click();
+  await expect(page.getByTestId('result-path')).toHaveText('Arad → Sibiu → Fagaras → Bucharest');
+  await expect(page.getByTestId('replan-summary')).toContainText('Repaired after 2 changed edges');
+  await expect(page.getByTestId('replan-box')).toHaveCount(0);
+});
+
+test('repairs the path with D* Lite after painting a wall', async ({ page }) => {
+  await setText(page, 'grid 4\nheuristic distance\n\nS.......\n........\n.......G\n');
+  await page.getByTestId('algorithm').selectOption('dstarlite');
+  await page.getByTestId('run').click();
+  await expect(page.getByTestId('result-summary')).toContainText('Path found: cost 9');
+  await setText(page, 'grid 4\nheuristic distance\n\nS...X...\n....X...\n.......G\n');
+  await page.getByTestId('replan').click();
+  await expect(page.getByTestId('result-summary')).toContainText('Path found: cost 9');
+  await expect(page.getByTestId('replan-summary')).toContainText('changed edges');
+  await setText(page, 'grid 4\nheuristic distance\n\nS...X...\n....X...\n....X..G\n');
+  await page.getByTestId('replan').click();
+  await expect(page.getByTestId('result-summary')).toContainText('No path to the goal.');
+});

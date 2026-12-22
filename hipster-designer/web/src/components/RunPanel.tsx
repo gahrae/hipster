@@ -29,6 +29,8 @@ interface Props {
   onParams: (p: ParamValues) => void;
   onLimit: (n: number) => void;
   onRun: () => void;
+  /** Repairs the path of the last LPA* or D* Lite run after the problem changed. */
+  onReplan: () => void;
   onCancel: () => void;
   onPosition: (p: number) => void;
   onPlay: (playing: boolean) => void;
@@ -126,7 +128,19 @@ export function RunPanel(p: Props) {
 
       {result && (
         <section class="result" data-testid="result">
-          {p.stale && <p class="warning">The problem or the algorithm changed since this run. Run it again to update the result.</p>}
+          {p.stale && canReplan(p) && (
+            <div class="replan" data-testid="replan-box">
+              <p>
+                The problem changed since this run. {def.name} can <strong>repair its path</strong> instead of searching
+                again: it only re-expands the states whose cost changed.
+              </p>
+              <div class="row">
+                <button type="button" class="primary" disabled={!canRun} onClick={p.onReplan} data-testid="replan">Replan</button>
+                <button type="button" disabled={!canRun} onClick={p.onRun}>Search again</button>
+              </div>
+            </div>
+          )}
+          {p.stale && !canReplan(p) && <p class="warning">The problem or the algorithm changed since this run. Run it again to update the result.</p>}
           {!result.ok && <p class="error">{result.error}</p>}
           {result.ok && trace && (
             <>
@@ -137,6 +151,14 @@ export function RunPanel(p: Props) {
                     ? <>Stopped at the step limit ({result.iterations} steps) before reaching the goal.</>
                     : <>No path to the goal.</>}
               </p>
+              {result.replanning && (
+                <p class="replanned" data-testid="replan-summary">
+                  Repaired after {result.replanning.transitionsChanged} changed {result.replanning.transitionsChanged === 1 ? 'edge' : 'edges'}
+                  {' '}(counted in each direction) in <strong>{result.iterations} steps</strong>; a new search takes{' '}
+                  {result.replanning.stepsFromScratch} steps (the first search took {result.replanning.stepsBefore}).
+                  The replay shows the steps of the repair.
+                </p>
+              )}
               {trace.solutionPath && <p class="path" data-testid="result-path">{trace.solutionPath.join(' → ')}</p>}
               <dl class="stats">
                 <dt>Steps</dt><dd>{result.iterations}</dd>
@@ -156,6 +178,15 @@ export function RunPanel(p: Props) {
       )}
     </div>
   );
+}
+
+const INCREMENTAL = ['lpastar', 'dstarlite'];
+
+/** LPA* and D* Lite can repair the path of their last complete run. */
+function canReplan(p: Props): boolean {
+  const r = p.run;
+  return r !== undefined && INCREMENTAL.includes(p.algorithm.id) && r.algorithm === p.algorithm.id
+    && r.result.ok && !r.result.limitReached && !p.textHasErrors && !p.analysis.blocking;
 }
 
 function Playback(p: Props & { trace: Trace }) {

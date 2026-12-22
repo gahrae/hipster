@@ -245,6 +245,27 @@ export function App() {
     setPosition(trace ? trace.length : 0);
   };
 
+  /** LPA* and D* Lite: plans on the problem of the last run, then repairs the path for the problem shown. */
+  const replan = async () => {
+    if (running || compareProgress || !run) return;
+    const current = flushText();
+    if (!current.valid || analyse(current.model).blocking) return;
+    const spec = toRuntimeSpec(current.model, algorithm, params, limit);
+    setPlaying(false);
+    setRunning(true);
+    const result = await runner.current.run(spec, run.spec);
+    setRunning(false);
+    if (!result) {
+      notify('Search cancelled');
+      return;
+    }
+    const trace = result.ok ? new Trace(result) : undefined;
+    counter.current = trace ? new ExpansionCounter(trace) : undefined;
+    setRun({ spec, result, trace, algorithm: algorithm.id });
+    // Start the replay at the beginning: the repair is the interesting part
+    setPosition(0);
+  };
+
   /** Runs the chosen algorithms one after the other on the problem shown. */
   const startCompare = async () => {
     if (running || compareProgress) return;
@@ -437,6 +458,7 @@ export function App() {
               onParams={(p) => setAllParams({ ...allParams, [algorithm.id]: p })}
               onLimit={(n) => setLimit(n || DEFAULT_LIMIT)}
               onRun={startRun}
+              onReplan={replan}
               onCancel={() => runner.current.cancel()}
               onPosition={(p) => { setPlaying(false); setPosition(p); }}
               onPlay={setPlaying}
@@ -683,6 +705,7 @@ function Help({ onClose, onResetLayout }: { onClose: () => void; onResetLayout: 
         <li>Choose the start and the goal: select a state and click Start or Goal.</li>
         <li>Choose an algorithm and click Run (Ctrl+Enter). Replay the search step by step.</li>
         <li>Or open Compare to run several algorithms on the same problem and see which one explores less.</li>
+        <li>After an LPA* or D* Lite run, change the problem and click Replan: the algorithm repairs its path.</li>
         <li>Open "Java code" to copy the code, or download a Maven project with a JUnit test that checks the result.</li>
       </ol>
       <h3>Canvas</h3>

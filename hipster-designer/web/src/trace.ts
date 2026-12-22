@@ -19,6 +19,15 @@ export interface RunSuccess {
   steps: number[];
   /** Nodes with the goal state, in order (several for ARA*). */
   solutions: number[];
+  /** Set when LPA* or D* Lite repaired a previous path: the steps are the ones of the repair. */
+  replanning?: {
+    /** Steps of the first search, on the problem before the changes. */
+    stepsBefore: number;
+    /** Steps of a new search on the changed problem. */
+    stepsFromScratch: number;
+    /** Edges (in each direction) whose weight changed, or that were added or removed. */
+    transitionsChanged: number;
+  };
 }
 
 export type RunResult = RunError | RunSuccess;

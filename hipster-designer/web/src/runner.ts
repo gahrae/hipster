@@ -6,7 +6,8 @@ export class SearchRunner {
   private nextId = 0;
   private pending?: { id: number; resolve: (r: RunResult | undefined) => void };
 
-  run(spec: string): Promise<RunResult | undefined> {
+  /** Runs a search, or with "before", the replanning of LPA* or D* Lite from that problem to "spec". */
+  run(spec: string, before?: string): Promise<RunResult | undefined> {
     this.cancel();
     if (!this.worker) {
       this.worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
@@ -30,7 +31,7 @@ export class SearchRunner {
     const id = ++this.nextId;
     return new Promise((resolve) => {
       this.pending = { id, resolve };
-      this.worker!.postMessage({ id, spec });
+      this.worker!.postMessage({ id, spec, before });
     });
   }
 

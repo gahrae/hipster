@@ -42,4 +42,18 @@ public final class DesignerRuntime {
     public static String runGraphSearch(String problem) {
         return GraphSearchRunner.run(problem);
     }
+
+    /**
+     * Runs LPA* or D* Lite on a problem, changes it to another one and records how the algorithm
+     * repairs its path.
+     *
+     * @param before problem of the first search
+     * @param after the same problem with other edges or weights
+     * @return JSON like {@link #runGraphSearch}, with the steps of the replanning and a
+     *         {@code replanning} object (steps of the first search and of a new search)
+     */
+    @JSExport
+    public static String runReplanning(String before, String after) {
+        return ReplanningRunner.run(before, after);
+    }
 }

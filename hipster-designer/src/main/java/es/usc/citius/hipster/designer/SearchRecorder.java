@@ -1,0 +1,162 @@
+/*
+ * Copyright 2014 CITIUS <http://citius.usc.es>, University of Santiago de Compostela.
+ *
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *        http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ */
+
+package es.usc.citius.hipster.designer;
+
+import es.usc.citius.hipster.model.CostNode;
+import es.usc.citius.hipster.model.HeuristicNode;
+import es.usc.citius.hipster.model.Node;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Records the nodes an algorithm returns, step by step, and writes them as the JSON the page
+ * replays: every node with its state, parent, cost and estimation, the node returned at each step
+ * and the nodes with the goal state.
+ */
+final class SearchRecorder {
+
+    private final String goal;
+    private final int limit;
+    private final List<String> states = new ArrayList<String>();
+    private final Map<String, Integer> stateIds = new HashMap<String, Integer>();
+    // Every node recorded: state id, parent node id (-1 for none), cost, estimation
+    private final List<double[]> nodes = new ArrayList<double[]>();
+    private final IdentityHashMap<Object, Integer> nodeIds = new IdentityHashMap<Object, Integer>();
+    private final List<Integer> steps = new ArrayList<Integer>();
+    private final List<Integer> solutions = new ArrayList<Integer>();
+    private Node<?, String, ?> goalNode;
+    private boolean limitReached;
+
+    SearchRecorder(String goal, int limit) {
+        this.goal = goal;
+        this.limit = limit;
+    }
+
+    /**
+     * Takes the nodes of an iterator until it ends, the step limit is reached, or (unless
+     * {@code toTheEnd}) a node with the goal state is returned.
+     */
+    void search(Iterator<? extends Node<?, String, ?>> it, boolean toTheEnd) {
+        while (it.hasNext()) {
+            if (steps.size() >= limit) {
+                limitReached = true;
+                break;
+            }
+            Node<?, String, ?> node = it.next();
+            int id = record(node);
+            steps.add(id);
+            if (node.state().equals(goal)) {
+                goalNode = node;
+                solutions.add(id);
+                if (!toTheEnd) break;
+            }
+        }
+    }
+
+    Node<?, String, ?> getGoalNode() {
+        return goalNode;
+    }
+
+    boolean isLimitReached() {
+        return limitReached;
+    }
+
+    int getIterations() {
+        return steps.size();
+    }
+
+    List<Integer> getSolutions() {
+        return solutions;
+    }
+
+    private int stateId(String state) {
+        Integer id = stateIds.get(state);
+        if (id == null) {
+            id = states.size();
+            states.add(state);
+            stateIds.put(state, id);
+        }
+        return id;
+    }
+
+    /**
+     * Records a node and the nodes of its path that were not recorded yet.
+     */
+    private int record(Node<?, String, ?> node) {
+        Integer id = nodeIds.get(node);
+        if (id != null) return id;
+        Node<?, String, ?> previous = node.previousNode();
+        int parent = previous == null ? -1 : record(previous);
+        double cost = Double.NaN;
+        double estimation = Double.NaN;
+        if (node instanceof CostNode) {
+            Object c = ((CostNode<?, ?, ?, ?>) node).getCost();
+            if (c instanceof Double) cost = (Double) c;
+        }
+        if (node instanceof HeuristicNode) {
+            Object e = ((HeuristicNode<?, ?, ?, ?>) node).getEstimation();
+            if (e instanceof Double) estimation = (Double) e;
+        }
+        id = nodes.size();
+        nodes.add(new double[]{stateId(node.state()), parent, cost, estimation});
+        nodeIds.put(node, id);
+        return id;
+    }
+
+    /**
+     * Writes the fields of the result into an object that is already open.
+     */
+    void writeFields(Json json, long time) {
+        json.name("ok").value(true);
+        json.name("found").value(goalNode != null);
+        json.name("limitReached").value(limitReached);
+        json.name("iterations").value(steps.size());
+        json.name("timeMs").value(time);
+        if (goalNode != null) {
+            json.name("goalNode").value(nodeIds.get(goalNode));
+        }
+        json.name("states").beginArray();
+        for (String state : states) json.value(state);
+        json.endArray();
+        // Flat arrays: four numbers per node
+        json.name("nodes").beginArray();
+        for (double[] n : nodes) {
+            json.value((int) n[0]).value((int) n[1]).value(n[2]).value(n[3]);
+        }
+        json.endArray();
+        json.name("steps").beginArray();
+        for (int s : steps) json.value(s);
+        json.endArray();
+        json.name("solutions").beginArray();
+        for (int s : solutions) json.value(s);
+        json.endArray();
+    }
+
+    static String error(String message) {
+        Json json = new Json();
+        json.beginObject();
+        json.name("ok").value(false);
+        json.name("error").value(message);
+        json.endObject();
+        return json.toString();
+    }
+}

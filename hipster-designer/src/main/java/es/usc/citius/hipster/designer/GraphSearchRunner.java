@@ -21,17 +21,12 @@ import es.usc.citius.hipster.algorithm.Hipster;
 import es.usc.citius.hipster.graph.GraphBuilder;
 import es.usc.citius.hipster.graph.GraphSearchProblem;
 import es.usc.citius.hipster.graph.HipsterGraph;
-import es.usc.citius.hipster.model.CostNode;
-import es.usc.citius.hipster.model.HeuristicNode;
 import es.usc.citius.hipster.model.Node;
 import es.usc.citius.hipster.model.function.HeuristicFunction;
 import es.usc.citius.hipster.model.impl.WeightedNode;
 import es.usc.citius.hipster.model.problem.SearchComponents;
 import es.usc.citius.hipster.model.problem.SearchProblem;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -50,15 +45,7 @@ import java.util.Map;
 final class GraphSearchRunner {
 
     private final GraphProblemSpec spec;
-    private final List<String> states = new ArrayList<String>();
-    private final Map<String, Integer> stateIds = new HashMap<String, Integer>();
-    // Every node recorded: state id, parent node id (-1 for none), cost, estimation
-    private final List<double[]> nodes = new ArrayList<double[]>();
-    private final IdentityHashMap<Object, Integer> nodeIds = new IdentityHashMap<Object, Integer>();
-    private final List<Integer> steps = new ArrayList<Integer>();
-    private final List<Integer> solutions = new ArrayList<Integer>();
-    private Node<?, String, ?> goalNode;
-    private boolean limitReached;
+    private SearchRecorder recorder;
 
     GraphSearchRunner(GraphProblemSpec spec) {
         this.spec = spec;
@@ -70,16 +57,11 @@ final class GraphSearchRunner {
             GraphProblemSpec spec = GraphProblemSpec.parse(specText);
             return new GraphSearchRunner(spec).execute(begin);
         } catch (RuntimeException e) {
-            Json json = new Json();
-            json.beginObject();
-            json.name("ok").value(false);
-            json.name("error").value(describe(e));
-            json.endObject();
-            return json.toString();
+            return SearchRecorder.error(describe(e));
         }
     }
 
-    private static String describe(RuntimeException e) {
+    static String describe(RuntimeException e) {
         String name = e.getClass().getName();
         name = name.substring(name.lastIndexOf('.') + 1);
         if (name.equals("NegativeCycleException")) {
@@ -97,6 +79,10 @@ final class GraphSearchRunner {
     }
 
     private HeuristicFunction<String, Double> heuristic() {
+        return heuristic(spec);
+    }
+
+    static HeuristicFunction<String, Double> heuristic(GraphProblemSpec spec) {
         final Map<String, Double> table = spec.heuristic;
         return new HeuristicFunction<String, Double>() {
             @Override
@@ -108,6 +94,10 @@ final class GraphSearchRunner {
     }
 
     private DStarLite.Heuristic<String, Double> pairHeuristic() {
+        return pairHeuristic(spec);
+    }
+
+    static DStarLite.Heuristic<String, Double> pairHeuristic(GraphProblemSpec spec) {
         if (spec.heuristicScale <= 0) return null;
         final Map<String, double[]> positions = spec.positions;
         final double scale = spec.heuristicScale;
@@ -188,100 +178,30 @@ final class GraphSearchRunner {
     }
 
     void search() {
-        Iterator<? extends Node<?, String, ?>> it = createIterator();
-        boolean toTheEnd = runsToTheEnd();
-        while (it.hasNext()) {
-            if (steps.size() >= spec.limit) {
-                limitReached = true;
-                break;
-            }
-            Node<?, String, ?> node = it.next();
-            int id = record(node);
-            steps.add(id);
-            if (node.state().equals(spec.goal)) {
-                goalNode = node;
-                solutions.add(id);
-                if (!toTheEnd) break;
-            }
-        }
+        recorder = new SearchRecorder(spec.goal, spec.limit);
+        recorder.search(createIterator(), runsToTheEnd());
     }
 
     Node<?, String, ?> getGoalNode() {
-        return goalNode;
+        return recorder.getGoalNode();
     }
 
     boolean isLimitReached() {
-        return limitReached;
+        return recorder.isLimitReached();
     }
 
     int getIterations() {
-        return steps.size();
+        return recorder.getIterations();
     }
 
     List<Integer> getSolutions() {
-        return solutions;
-    }
-
-    private int stateId(String state) {
-        Integer id = stateIds.get(state);
-        if (id == null) {
-            id = states.size();
-            states.add(state);
-            stateIds.put(state, id);
-        }
-        return id;
-    }
-
-    /**
-     * Records a node and the nodes of its path that were not recorded yet.
-     */
-    private int record(Node<?, String, ?> node) {
-        Integer id = nodeIds.get(node);
-        if (id != null) return id;
-        Node<?, String, ?> previous = node.previousNode();
-        int parent = previous == null ? -1 : record(previous);
-        double cost = Double.NaN;
-        double estimation = Double.NaN;
-        if (node instanceof CostNode) {
-            Object c = ((CostNode<?, ?, ?, ?>) node).getCost();
-            if (c instanceof Double) cost = (Double) c;
-        }
-        if (node instanceof HeuristicNode) {
-            Object e = ((HeuristicNode<?, ?, ?, ?>) node).getEstimation();
-            if (e instanceof Double) estimation = (Double) e;
-        }
-        id = nodes.size();
-        nodes.add(new double[]{stateId(node.state()), parent, cost, estimation});
-        nodeIds.put(node, id);
-        return id;
+        return recorder.getSolutions();
     }
 
     private String toJson(long time) {
         Json json = new Json();
         json.beginObject();
-        json.name("ok").value(true);
-        json.name("found").value(goalNode != null);
-        json.name("limitReached").value(limitReached);
-        json.name("iterations").value(steps.size());
-        json.name("timeMs").value(time);
-        if (goalNode != null) {
-            json.name("goalNode").value(nodeIds.get(goalNode));
-        }
-        json.name("states").beginArray();
-        for (String state : states) json.value(state);
-        json.endArray();
-        // Flat arrays: four numbers per node
-        json.name("nodes").beginArray();
-        for (double[] n : nodes) {
-            json.value((int) n[0]).value((int) n[1]).value(n[2]).value(n[3]);
-        }
-        json.endArray();
-        json.name("steps").beginArray();
-        for (int s : steps) json.value(s);
-        json.endArray();
-        json.name("solutions").beginArray();
-        for (int s : solutions) json.value(s);
-        json.endArray();
+        recorder.writeFields(json, time);
         json.endObject();
         return json.toString();
     }

@@ -14,6 +14,9 @@ code and a JUnit test. It is published at https://gahrae.github.io/hipster/desig
   (for example Dijkstra with negative weights) are disabled, with the reason.
 - **Run**: the search runs in a Web Worker with a step limit and a Cancel button. The result can be replayed
   step by step: states returned by the algorithm, the path of the current state, and the solution.
+- **Replanning**: after an LPA* or D* Lite run, change the problem (weights, edges, walls on a grid) and click
+  Replan: the algorithm repairs its path instead of searching again, and the page shows how many steps the repair
+  took against a new search (`ReplanningRunner`).
 - **Compare**: run several algorithms on the same problem and compare the cost, the length of the path, the states
   explored and the time; click a row to see what that algorithm explored, draw every path on a grid, or replay one
   step by step.

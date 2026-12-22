@@ -148,6 +148,9 @@ table.compare tr.selected td.best, table.compare tr.selected .muted { color: inh
 table.compare td.worse small { color: var(--warning); }
 table.compare .muted { color: var(--muted); }
 .swatch { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 2px; margin-right: 0.35rem; vertical-align: -1px; }
+.replan { border: 1px solid var(--accent); border-radius: 6px; padding: 0.2rem 0.6rem; margin: 0.4rem 0; }
+.replan p { margin: 0.4rem 0; }
+.replanned { background: var(--bg); border-left: 3px solid var(--accent); padding: 0.35rem 0.5rem; }
 pre.code { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 0.6rem; overflow: auto; max-height: 55vh; }
 
 .help {
