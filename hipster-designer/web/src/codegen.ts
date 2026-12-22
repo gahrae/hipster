@@ -451,8 +451,12 @@ export function generateTest(def: AlgorithmDef, options: CodeOptions, expected: 
 export function generatePom(options: CodeOptions, hipster: HipsterArtifact = JITPACK_HIPSTER): string {
   const artifact = options.className.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
   const repositories = hipster.jitpack ? `
-    <!-- hipster-core comes from JitPack, which builds it from github.com/gahrae/hipster -->
+    <!-- hipster-core comes from JitPack, which builds it from github.com/gahrae/hipster; the rest from Maven Central -->
     <repositories>
+        <repository>
+            <id>central</id>
+            <url>https://repo.maven.apache.org/maven2</url>
+        </repository>
         <repository>
             <id>jitpack.io</id>
             <url>https://jitpack.io</url>
