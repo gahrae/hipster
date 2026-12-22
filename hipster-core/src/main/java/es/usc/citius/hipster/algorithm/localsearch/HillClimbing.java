@@ -23,21 +23,26 @@ import es.usc.citius.hipster.algorithm.Algorithm;
 import es.usc.citius.hipster.model.HeuristicNode;
 import es.usc.citius.hipster.model.function.NodeExpander;
 
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedList;
+import java.util.NoSuchElementException;
 import java.util.Queue;
+import java.util.Set;
 
 /**
  * Implementation of the Hill Climbing algorithm. This is a local search algorithm which starts the exploration
  * of the state space in a random point, and then tries to improve the solution varying a single element of it.
- * This process is repeated iteratively until no further improvements are produced in the solution state.
+ * This process is repeated iteratively until no further improvements are produced in the solution state:
+ * the iterator ends at a local optimum (the last node returned).
  *
  * This algorithm performs well finding local optimums, but there is no guarantee to find the best possible solution
  * in the state space. If the state space has a convex cost function then this algoritm is guaranteed to be optimal,
  * but only in that case.
  *
  * Enforced hill climbing uses a BFS search to deal with local optimums, increasing the number of explored states
- * when the neighborhood of a state does not improve the solution.
+ * when the neighborhood of a state does not improve the solution. Each BFS visits a state once, so the iterator
+ * ends when no better state can be reached.
  *
  * You can find a more detailed description of the algorithm <a href="en.wikipedia.org/wiki/Hill_climbing">in Wikipedia</a>
  * and the book <a href="http://aima.cs.berkeley.edu/">Artificial Intelligence: A Modern Approach</a>
@@ -76,10 +81,13 @@ public class HillClimbing<A,S,C extends Comparable<C>,N extends HeuristicNode<A,
     public class EHCIterator implements Iterator<N> {
         private Queue<N> queue = new LinkedList<N>();
         private C bestScore = null;
+        // States queued in the current breadth-first phase of enforced hill climbing
+        private Set<S> visited = new HashSet<S>();
 
         private EHCIterator() {
-            bestScore = initialNode.getEstimation();
+            bestScore = initialNode.getScore();
             queue.add(initialNode);
+            visited.add(initialNode.state());
         }
 
         @Override
@@ -89,38 +97,49 @@ public class HillClimbing<A,S,C extends Comparable<C>,N extends HeuristicNode<A,
 
         @Override
         public N next() {
+            if (queue.isEmpty()) {
+                throw new NoSuchElementException();
+            }
             N current = this.queue.poll();
-            N bestNode = null;
-            // Generate successors
-            for(N successor : nodeExpander.expand(current)){
-                // Is this successor better? (has lower score?)
-                // Hill climbing, just select the best node
-                if (enforced){
-                    C score = successor.getScore();
-                    if (score.compareTo(bestScore) < 0){
-                        bestScore = score;
-                        this.queue.clear();
-                        this.queue.add(successor);
-                        break;
-                    }
-                } else {
-                    if (bestNode == null) bestNode = successor;
-                    if (successor.compareTo(bestNode) < 0){
+            if (enforced) {
+                expandEnforced(current);
+            } else {
+                // Hill climbing: move to the best successor, only if it is better than the current node.
+                // Otherwise the current node is a local optimum and the search ends.
+                N bestNode = null;
+                for (N successor : nodeExpander.expand(current)) {
+                    if (bestNode == null || successor.compareTo(bestNode) < 0) {
                         bestNode = successor;
                     }
                 }
+                if (bestNode != null && bestNode.compareTo(current) < 0) {
+                    bestScore = bestNode.getScore();
+                    this.queue.add(bestNode);
+                }
+            }
+            // Return the current expanded node
+            return current;
+        }
 
-                if (enforced){
-                    // Add the successor to the queue to perform BFS search
-                    // (enforced hill climbing)
+        /**
+         * Enforced hill climbing: a breadth-first search from the last improving node until a node better than
+         * the best score is found. Then the search starts again from that node. States are not queued twice in
+         * the same breadth-first search, so the search ends when no better node can be reached.
+         */
+        private void expandEnforced(N current) {
+            for (N successor : nodeExpander.expand(current)) {
+                if (successor.getScore().compareTo(bestScore) < 0) {
+                    bestScore = successor.getScore();
+                    this.queue.clear();
+                    this.queue.add(successor);
+                    this.visited.clear();
+                    this.visited.add(successor.state());
+                    return;
+                }
+                if (this.visited.add(successor.state())) {
                     this.queue.add(successor);
                 }
             }
-            // After exploring all successors, only add the best successor
-            // to the queue (normal hill climbing)
-            if (!enforced) this.queue.add(bestNode);
-            // Return the current expanded node
-            return current;
         }
 
         @Override

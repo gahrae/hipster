@@ -209,12 +209,13 @@ var Guide = (function () {
       'System.out.println(best.state() + ", score " + best.getScore());']);
   }
 
-  // Hill climbing in Hipster does not stop by itself at a local optimum, so take a limited number of steps
-  function boundedLocal(call) {
-    return ['// Hipster’s hill climbing doesn’t stop by itself at a local optimum: limit the number of steps',
+  // Enforced hill climbing ends after a breadth-first search that finds nothing better, so the last node it
+  // returns isn't always the best one: keep the best
+  function bestLocal(call) {
+    return ['// It ends when no better solution can be reached; keep the best node it returns',
       'Iterator<WeightedNode<Void, NQueens, Double>> it = ' + call + '.iterator();',
       'WeightedNode<Void, NQueens, Double> best = it.next();',
-      'for (int step = 0; step < 1000 && it.hasNext() && best.getScore() > 0; step++) {',
+      'while (it.hasNext() && best.getScore() > 0) {',
       '    WeightedNode<Void, NQueens, Double> node = it.next();',
       '    if (node.getScore() < best.getScore()) best = node;',
       '}',
@@ -429,7 +430,7 @@ var Guide = (function () {
       summary: 'Moves to the best neighbouring solution until none is better. Simple and fast, but it stops at the first local optimum.',
       optimal: 'No (local optimum)', heuristic: 'The score to minimise', memory: 'Low',
       link: 'https://en.wikipedia.org/wiki/Hill_climbing',
-      code: code(LOCAL, boundedLocal('Hipster.createHillClimbing(problem, false)'))
+      code: code(LOCAL, printLocal('Hipster.createHillClimbing(problem, false) // stops at a local optimum'))
     },
     enforced: {
       name: 'Enforced Hill Climbing',
@@ -437,7 +438,7 @@ var Guide = (function () {
       summary: 'Hill climbing that, when no neighbour is better, searches breadth-first for any better solution further away.',
       optimal: 'No', heuristic: 'The score to minimise', memory: 'Low to medium',
       link: 'https://en.wikipedia.org/wiki/Hill_climbing',
-      code: code(LOCAL, boundedLocal('Hipster.createHillClimbing(problem, true)'))
+      code: code(LOCAL, bestLocal('Hipster.createHillClimbing(problem, true)'))
     },
     stochastic: {
       name: 'Stochastic Hill Climbing',
@@ -662,7 +663,6 @@ var Guide = (function () {
         if (a.neighbours === 'few') {
           pick('hillclimbing');
           why('Improving step by step leads to the best solution, so the simplest local search is enough.');
-          careful('Hipster’s Hill Climbing doesn’t stop by itself when no neighbour is better: limit the number of steps, as in the code below.');
           why('Checking all the neighbours is cheap, so Hill Climbing can always take the best one.');
           alt('enforced', 'if it stops on flat areas where no neighbour is better');
           alt('firstchoice', 'if checking all the neighbours becomes slow');

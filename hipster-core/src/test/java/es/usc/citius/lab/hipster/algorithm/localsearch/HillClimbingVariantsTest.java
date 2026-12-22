@@ -16,6 +16,7 @@
 
 package es.usc.citius.lab.hipster.algorithm.localsearch;
 
+import es.usc.citius.hipster.algorithm.Algorithm;
 import es.usc.citius.hipster.algorithm.Hipster;
 import es.usc.citius.hipster.algorithm.localsearch.RandomRestartHillClimbing;
 import es.usc.citius.hipster.algorithm.localsearch.StochasticHillClimbing;
@@ -94,6 +95,49 @@ public class HillClimbingVariantsTest {
 
     private static int end(List<Integer> climb) {
         return climb.get(climb.size() - 1);
+    }
+
+    @Test
+    public void testHillClimbingStopsAtALocalMinimum() {
+        // From 0 it climbs down to the local minimum at 2, and stops there instead of bouncing between 1, 2 and 3
+        List<Integer> climb = climb(Hipster.createHillClimbing(problem(0), false).iterator());
+        assertEquals(Arrays.asList(0, 1, 2), climb);
+        assertEquals(Arrays.asList(6, 7, 8, 9), climb(Hipster.createHillClimbing(problem(6), false).iterator()));
+    }
+
+    @Test
+    public void testHillClimbingSearchEndsWhenTheGoalIsNotReached() {
+        WeightedNode<Void, Integer, Double> last = null;
+        Iterator<WeightedNode<Void, Integer, Double>> it = Hipster.createHillClimbing(problem(0), false).iterator();
+        while (it.hasNext()) last = it.next();
+        assertEquals(Integer.valueOf(2), last.state());
+    }
+
+    @Test
+    public void testEnforcedHillClimbingEscapesTheLocalMinimum() {
+        // The breadth-first search from the local minimum at 2 finds 8, then 9, the global minimum
+        Iterator<WeightedNode<Void, Integer, Double>> it = Hipster.createHillClimbing(problem(0), true).iterator();
+        double best = Double.MAX_VALUE;
+        int steps = 0;
+        while (it.hasNext()) {
+            best = Math.min(best, it.next().getScore());
+            steps++;
+            assertTrue("Enforced hill climbing must end", steps < 1000);
+        }
+        assertEquals(0d, best, 0d);
+    }
+
+    @Test
+    public void testEnforcedHillClimbingFindsTheGoal() {
+        WeightedNode<Void, Integer, Double> goal = Hipster.createHillClimbing(problem(0), true).search(9).getGoalNode();
+        assertEquals(Integer.valueOf(9), goal.state());
+    }
+
+    @Test
+    public void testEnforcedHillClimbingEndsWhenTheGoalCantBeReached() {
+        // 11 isn't a state: the search must end instead of running forever (it returns the last node it expanded)
+        Algorithm.SearchResult result = Hipster.createHillClimbing(problem(0), true).search(11);
+        assertTrue(result.getIterations() <= 2 * LANDSCAPE.length);
     }
 
     @Test
