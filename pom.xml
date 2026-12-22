@@ -6,10 +6,8 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Java version of the library: builds with JDK 11 or newer -->
         <maven.compiler.release>8</maven.compiler.release>
-        <!-- Point to the root dir to locate custom templates for javadoc -->
-        <hipster.root.dir>${project.basedir}</hipster.root.dir>
         <!-- Site config -->
-        <site.url>http://hipster4j.org</site.url>
+        <site.url>https://gahrae.github.io/hipster</site.url>
         <!-- Hipster version -->
         <hipster.version>1.1.1-SNAPSHOT</hipster.version>
     </properties>
@@ -34,12 +32,12 @@
 
     <organization>
         <name>Centro de Investigación en Tecnoloxías da Información (CITIUS), University of Santiago de Compostela</name>
-        <url>http://citius.usc.es</url>
+        <url>https://citius.gal</url>
     </organization>
 
     <issueManagement>
         <system>GitHub</system>
-        <url>http://github.com/citiususc/hipster/issues</url>
+        <url>https://github.com/gahrae/hipster/issues</url>
     </issueManagement>
 
     <description>
@@ -59,9 +57,9 @@
     </prerequisites>
 
     <scm>
-        <connection>scm:git:git@github.com:citiususc/hipster.git</connection>
-        <developerConnection>scm:git:git@github.com:citiususc/hipster.git</developerConnection>
-        <url>scm:git:git@github.com:citiususc/hipster.git</url>
+        <connection>scm:git:https://github.com/gahrae/hipster.git</connection>
+        <developerConnection>scm:git:git@github.com:gahrae/hipster.git</developerConnection>
+        <url>https://github.com/gahrae/hipster</url>
     </scm>
 
     <developers>
@@ -81,6 +79,13 @@
             <roles>
                 <role>owner</role>
                 <role>developer</role>
+            </roles>
+        </developer>
+        <developer>
+            <id>gahrae</id>
+            <url>https://github.com/gahrae</url>
+            <roles>
+                <role>maintainer of the fork</role>
             </roles>
         </developer>
     </developers>
@@ -254,14 +259,6 @@
             </plugin>
         </plugins>
     </build>
-
-    <distributionManagement>
-        <repository>
-            <id>bintray-hipster4j-maven</id>
-            <name>hipster4j-maven</name>
-            <url>https://api.bintray.com/maven/hipster4j/maven/hipster4j/;publish=1</url>
-        </repository>
-    </distributionManagement>
     <profiles>
         <!--
           Browser-based problem designer (hipster-designer). Needs JDK 17+ and Node.js:

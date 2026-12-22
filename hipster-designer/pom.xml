@@ -38,7 +38,6 @@
     <name>hipster-designer</name>
 
     <properties>
-        <hipster.root.dir>${project.basedir}/..</hipster.root.dir>
         <teavm.version>0.17.1</teavm.version>
         <!-- -DskipTests also skips the npm tests and the check of the generated code -->
         <skipTests>false</skipTests>
