@@ -311,3 +311,32 @@ test('repairs the path with D* Lite after painting a wall', async ({ page }) => 
   await page.getByTestId('replan').click();
   await expect(page.getByTestId('result-summary')).toContainText('No path to the goal.');
 });
+
+test('solves the 8-puzzle and shows the boards', async ({ page }) => {
+  await page.getByTestId('examples').selectOption('eightpuzzle');
+  await expect(page.getByTestId('start-board')).toHaveAttribute('data-board', '_52/481/763');
+  await page.getByTestId('run').click();
+  await expect(page.getByTestId('result-summary')).toContainText('Path found: cost 18');
+  await expect(page.getByTestId('result-summary')).toContainText('18 moves');
+  await page.getByRole('button', { name: 'Last step' }).click();
+  await expect(page.getByTestId('path-boards').locator('.board')).toHaveCount(19);
+  await expect(page.getByTestId('path-boards').locator('.board').last()).toHaveAttribute('data-board', '123/456/78_');
+  // The Java code has the moves of the puzzle
+  await page.getByTestId('code-tab').click();
+  await expect(page.getByTestId('code')).toContainText('public static List<String> moves(String board)');
+});
+
+test('edits the puzzle by sliding tiles', async ({ page }) => {
+  await page.getByTestId('examples').selectOption('new-puzzle');
+  await setText(page, 'puzzle 3\nheuristic misplaced\nstart 123/456/78_\n');
+  await expect(page.getByTestId('start-board')).toHaveAttribute('data-board', '123/456/78_');
+  await page.getByTestId('start-board').getByRole('gridcell', { name: 'Tile 8' }).click();
+  await page.getByTestId('start-board').getByRole('gridcell', { name: 'Tile 5' }).click();
+  await expect(page.getByTestId('start-board')).toHaveAttribute('data-board', '123/4_6/758');
+  await expect(page.locator('.cm-content')).toContainText('start 123/4_6/758');
+  await page.getByTestId('algorithm').selectOption('bfs');
+  await page.getByTestId('run').click();
+  await expect(page.getByTestId('result-summary')).toContainText('Path found: cost 2');
+  await setText(page, 'puzzle 3\nstart 123/456/87_\n');
+  await expect(page.getByTestId('problems')).toContainText("can't reach the goal");
+});

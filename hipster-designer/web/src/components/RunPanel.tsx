@@ -146,7 +146,7 @@ export function RunPanel(p: Props) {
             <>
               <p data-testid="result-summary" class={result.found ? 'found' : 'not-found'}>
                 {result.found
-                  ? <>Path found: cost <strong>{fmt(trace.solutionCost)}</strong>, {trace.solutionPath!.length - 1} edges.</>
+                  ? <>Path found: cost <strong>{fmt(trace.solutionCost)}</strong>, {trace.solutionPath!.length - 1} {p.model.puzzle ? 'moves' : 'edges'}.</>
                   : result.limitReached
                     ? <>Stopped at the step limit ({result.iterations} steps) before reaching the goal.</>
                     : <>No path to the goal.</>}
@@ -159,7 +159,11 @@ export function RunPanel(p: Props) {
                   The replay shows the steps of the repair.
                 </p>
               )}
-              {trace.solutionPath && <p class="path" data-testid="result-path">{trace.solutionPath.join(' → ')}</p>}
+              {trace.solutionPath && (
+                <p class="path" data-testid="result-path">
+                  {p.model.puzzle ? 'The boards of the solution are shown under the puzzle.' : trace.solutionPath.join(' → ')}
+                </p>
+              )}
               <dl class="stats">
                 <dt>Steps</dt><dd>{result.iterations}</dd>
                 <dt>Distinct states</dt><dd>{new Set(result.steps.map((s) => trace.state(s))).size}</dd>
@@ -185,7 +189,7 @@ const INCREMENTAL = ['lpastar', 'dstarlite'];
 /** LPA* and D* Lite can repair the path of their last complete run. */
 function canReplan(p: Props): boolean {
   const r = p.run;
-  return r !== undefined && INCREMENTAL.includes(p.algorithm.id) && r.algorithm === p.algorithm.id
+  return r !== undefined && !p.model.puzzle && INCREMENTAL.includes(p.algorithm.id) && r.algorithm === p.algorithm.id
     && r.result.ok && !r.result.limitReached && !p.textHasErrors && !p.analysis.blocking;
 }
 

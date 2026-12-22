@@ -44,4 +44,11 @@ export const EXAMPLES: Example[] = [
     algorithm: 'bellmanford',
     text: "# Negative weights: Dijkstra and A* can't be used. Bellman-Ford finds the cheapest path.\n# Change C -> B to -4 to create a negative cycle.\ndirected\nstart S\ngoal T\n\nS -> A 4\nS -> B 5\nA -> C 3\nB -> A -3\nC -> B 1\nC -> T 2\nB -> T 8\n\npos S 80 200\npos A 260 100\npos B 260 300\npos C 440 100\npos T 600 220\n",
   },
+  {
+    id: 'eightpuzzle',
+    name: '8-puzzle',
+    description: 'Slide the tiles into the blank to reach the goal board: compare the heuristics.',
+    algorithm: 'astar',
+    text: "# The 8-puzzle: slide a tile into the blank (_) at each move, which costs 1. This board is 18 moves away.\n# Boards are written row by row, rows separated by '/'. Try the misplaced tiles heuristic, or none.\npuzzle 3\nheuristic manhattan\nstart _52/481/763\ngoal 123/456/78_\n",
+  },
 ];

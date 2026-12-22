@@ -1,4 +1,5 @@
 import type { GridModel } from './grid.ts';
+import type { PuzzleModel } from './puzzle.ts';
 
 /** Graph search problem edited in the designer. */
 
@@ -35,6 +36,8 @@ export interface GraphModel {
   table: Record<string, number>;
   /** Set when the graph comes from a grid (see gridToGraph): the grid is what is edited. */
   grid?: GridModel;
+  /** Set for a sliding puzzle: there are no nodes or edges, the boards are the states. */
+  puzzle?: PuzzleModel;
   /** Factor of the straight-line distance between positions used by D* Lite, when it isn't computed from the edges. */
   pairScale?: number;
 }

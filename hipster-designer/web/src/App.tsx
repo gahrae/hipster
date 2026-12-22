@@ -12,6 +12,8 @@ import { RunPanel, type RunState } from './components/RunPanel.tsx';
 import { TextEditor } from './components/TextEditor.tsx';
 import { EXAMPLES } from './examples.ts';
 import { GridCanvas, type GridTool } from './components/GridCanvas.tsx';
+import { PuzzleView } from './components/PuzzleView.tsx';
+import { type PuzzleModel, emptyPuzzle, formatPuzzle, puzzleToModel } from './puzzle.ts';
 import { type GridModel, emptyGrid, formatGrid, gridToGraph, randomMaze } from './grid.ts';
 import { type Layout, defaultLayout, loadLayout, movePanel, saveLayout, setCollapsed, setWidth, sideOf } from './layout.ts';
 import { type GraphModel, cloneModel, findNode, nextNodeName, placeNodes, removeNode, renameNode } from './model.ts';
@@ -132,6 +134,7 @@ export function App() {
   };
 
   const applyGrid = (g: GridModel) => applyModel(gridToGraph(g));
+  const applyPuzzle = (p: PuzzleModel) => applyModel(puzzleToModel(p));
 
   const onTextChange = (newText: string) => {
     setText(newText);
@@ -420,12 +423,13 @@ export function App() {
             }}
             onDelete={deleteSelection}
             onKind={(kind) => {
-              if (kind === (model.grid ? 'grid' : 'graph')) return;
-              loadText(kind === 'grid' ? formatGrid(emptyGrid(20, 12)) : 'undirected\n');
+              if (kind === (model.puzzle ? 'puzzle' : model.grid ? 'grid' : 'graph')) return;
+              loadText(kind === 'grid' ? formatGrid(emptyGrid(20, 12)) : kind === 'puzzle' ? formatPuzzle(emptyPuzzle()) : 'undirected\n');
               setRun(undefined);
               setTimeout(() => canvas.current?.fit(), 0);
             }}
             onGrid={applyGrid}
+            onPuzzle={applyPuzzle}
           />
           <h2>Text</h2>
           {textHasErrors && <p class="error small">The text has errors; the canvas shows the last valid graph.</p>}
@@ -503,7 +507,9 @@ export function App() {
 
   const centerSection = (
         <section class="center" key="canvas">
-          {model.grid ? (
+          {model.puzzle ? (
+            <PuzzleView puzzle={model.puzzle} overlay={shownOverlay} onChange={applyPuzzle} />
+          ) : model.grid ? (
             <>
               <div class="toolbar" role="toolbar" aria-label="Grid tools">
                 {([[0, 'Wall'], [1, 'Erase'], ['start', 'Start'], ['goal', 'Goal']] as const).map(([t, label]) => (
@@ -628,6 +634,8 @@ export function App() {
               loadText('undirected\n');
             } else if (value === 'new-grid') {
               loadText(formatGrid(emptyGrid(20, 12)));
+            } else if (value === 'new-puzzle') {
+              loadText(formatPuzzle(emptyPuzzle()));
             } else {
               const ex = EXAMPLES.find((x) => x.id === value);
               if (ex) {
@@ -643,6 +651,7 @@ export function App() {
           <option value="">Examples…</option>
           <option value="new">New empty graph</option>
           <option value="new-grid">New empty grid</option>
+          <option value="new-puzzle">New 8-puzzle</option>
           {EXAMPLES.map((x) => <option value={x.id} title={x.description}>{x.name}</option>)}
         </select>
         <button type="button" onClick={undo} title="Undo (Ctrl+Z)">Undo</button>
@@ -727,6 +736,13 @@ function Help({ onClose, onResetLayout }: { onClose: () => void; onResetLayout: 
         <li>Pick a tool and click or drag: Wall, Erase, Cost (2 to 9: the cost of entering the cell), Start, Goal. The right button erases.</li>
         <li>4 moves, or 8 with diagonals (×1.41, no cutting corners of walls). The distance heuristic is the Manhattan or octile distance times the lowest cell cost.</li>
       </ul>
+      <h3>Sliding puzzles</h3>
+      <ul>
+        <li>Choose Problem: sliding puzzle (or New 8-puzzle in Examples). Each board is a state and each move costs 1.</li>
+        <li>Click a tile next to the blank to slide it, in the start or the goal board, or shuffle the start board.</li>
+        <li>Heuristics: misplaced tiles, or the Manhattan distance of the tiles to their place (better informed). Neither overestimates.</li>
+        <li>The replay shows the board expanded at each step and the moves that reach it.</li>
+      </ul>
       <h3>Text notation</h3>
       <pre>{`undirected            # or: directed
 A -- B 4              # edge with weight 4 (default 1)
@@ -741,6 +757,10 @@ pos A 120 40          # position on the canvas`}</pre>
 heuristic distance    # or: none
 S...X....             # . free, X wall, 2-9 cost,
 ..2.X..G.             # S start, G goal`}</pre>
+      <pre>{`puzzle 3              # or: puzzle 4 (15-puzzle), puzzle 2
+heuristic manhattan   # none, misplaced or manhattan
+start _52/481/763     # rows separated by /, _ blank
+goal 123/456/78_      # optional: tiles in order`}</pre>
       <p>
         Editing on the canvas rewrites the text (comments are lost). The straight-line heuristic is the distance
         between positions, scaled down so it never overestimates the cost of an edge.

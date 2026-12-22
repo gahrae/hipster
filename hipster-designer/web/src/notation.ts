@@ -1,5 +1,6 @@
 import { formatGrid, gridToGraph, parseGrid } from './grid.ts';
 import { type GraphModel, NAME_PATTERN, emptyModel } from './model.ts';
+import { formatPuzzle, parsePuzzle, puzzleToModel } from './puzzle.ts';
 
 /**
  * Text notation of a graph problem, one item per line:
@@ -21,6 +22,13 @@ import { type GraphModel, NAME_PATTERN, emptyModel } from './model.ts';
  *   heuristic distance
  *   S..X....
  *   .2.X..G.
+ *
+ * or a sliding puzzle (see puzzle.ts):
+ *
+ *   puzzle 3              (size: 3 for the 8-puzzle, 4 for the 15-puzzle)
+ *   heuristic manhattan   (none, misplaced or manhattan)
+ *   start 867/254/3_1
+ *   goal 123/456/78_
  */
 
 export interface Diagnostic {
@@ -45,6 +53,11 @@ export function parseNotation(text: string): ParseResult {
     const words = lines[header].replace(/#.*/, '').trim().split(/\s+/);
     const r = parseGrid(lines, header + 1, words.length === 2 ? words[1] : '');
     return { model: r.grid ? gridToGraph(r.grid) : emptyModel(), diagnostics: r.diagnostics };
+  }
+  if (header >= 0 && /^\s*puzzle\b/.test(lines[header])) {
+    const words = lines[header].replace(/#.*/, '').trim().split(/\s+/);
+    const r = parsePuzzle(lines, header + 1, words.length === 2 ? words[1] : '');
+    return { model: r.puzzle ? puzzleToModel(r.puzzle) : emptyModel(), diagnostics: r.diagnostics };
   }
   const model = emptyModel();
   const diagnostics: Diagnostic[] = [];
@@ -185,6 +198,7 @@ export function formatNumber(value: number): string {
 
 export function formatNotation(model: GraphModel): string {
   if (model.grid) return formatGrid(model.grid);
+  if (model.puzzle) return formatPuzzle(model.puzzle);
   const out: string[] = [model.directed ? 'directed' : 'undirected'];
   if (model.start) out.push(`start ${model.start}`);
   if (model.goal) out.push(`goal ${model.goal}`);

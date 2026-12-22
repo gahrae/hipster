@@ -1,6 +1,7 @@
 import { type AlgorithmDef } from './algorithms.ts';
 import { distanceScale, heuristicValues, overestimates } from './heuristic.ts';
 import { type GraphModel, adjacency, findNode } from './model.ts';
+import { solvable } from './puzzle.ts';
 
 export interface Problem {
   severity: 'error' | 'warning' | 'info';
@@ -35,7 +36,22 @@ function reachable(model: GraphModel, from: string): Set<string> {
   return seen;
 }
 
+/** A sliding puzzle: the only problem is a goal that can't be reached. */
+function analysePuzzle(model: GraphModel): Analysis {
+  const p = model.puzzle!;
+  const problems: Problem[] = [];
+  const goalReachable = solvable(p.start, p.goal);
+  if (!goalReachable) {
+    problems.push({
+      severity: 'warning',
+      message: `This start board can't reach the goal (half of the boards can't: swapping two tiles makes a puzzle unsolvable). The algorithms search every reachable board (${p.size === 3 ? '181,440' : 'too many'}) before they report it.`,
+    });
+  }
+  return { problems, blocking: false, negativeWeights: false, goalReachable, heuristic: {}, overestimates: false };
+}
+
 export function analyse(model: GraphModel): Analysis {
+  if (model.puzzle) return analysePuzzle(model);
   const problems: Problem[] = [];
   const negativeWeights = model.edges.some((e) => e.weight < 0);
   const heuristic = heuristicValues(model);
@@ -130,6 +146,11 @@ export interface Availability {
 export function availability(def: AlgorithmDef, model: GraphModel, analysis: Analysis): Availability {
   if (analysis.negativeWeights && !def.negativeWeights) {
     return { enabled: false, note: 'Needs weights of 0 or more.' };
+  }
+  if (model.puzzle) {
+    if (def.usesHeuristic && model.puzzle.heuristic === 'none') return { enabled: true, note: 'No heuristic is set, so every board estimates 0.' };
+    if (def.id === 'dfs') return { enabled: true, note: 'Goes deep into a huge space of boards: the path it finds is very long.' };
+    return { enabled: true };
   }
   if (def.pairHeuristic && model.heuristic !== 'distance' && !model.pairScale) {
     return { enabled: true, note: 'Only uses the straight-line heuristic ("distance"); without it, it estimates 0.' };

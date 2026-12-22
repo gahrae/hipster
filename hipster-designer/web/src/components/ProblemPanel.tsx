@@ -2,7 +2,10 @@ import type { Analysis } from '../analysis.ts';
 import { type GridModel, MAX_GRID_SIZE, minCost, resizeGrid } from '../grid.ts';
 import { type GraphModel, NAME_PATTERN, findNode } from '../model.ts';
 import { formatNumber } from '../notation.ts';
+import { PUZZLE_SIZES, type PuzzleModel, emptyPuzzle, shuffled, solvedBoard } from '../puzzle.ts';
 import type { Selection } from './GraphCanvas.tsx';
+
+export type ProblemKind = 'graph' | 'grid' | 'puzzle';
 
 interface Props {
   model: GraphModel;
@@ -11,8 +14,9 @@ interface Props {
   onChange: (model: GraphModel) => void;
   onRename: (from: string, to: string) => void;
   onDelete: () => void;
-  onKind: (kind: 'graph' | 'grid') => void;
+  onKind: (kind: ProblemKind) => void;
   onGrid: (grid: GridModel) => void;
+  onPuzzle: (puzzle: PuzzleModel) => void;
 }
 
 function NumberInput({ value, onCommit, label, testId }: { value: number; onCommit: (v: number) => void; label: string; testId?: string }) {
@@ -83,26 +87,70 @@ function GridControls({ grid, onGrid }: { grid: GridModel; onGrid: (g: GridModel
   );
 }
 
-export function ProblemPanel({ model, analysis, selection, onChange, onRename, onDelete, onKind, onGrid }: Props) {
+function PuzzleControls({ puzzle, onPuzzle }: { puzzle: PuzzleModel; onPuzzle: (p: PuzzleModel) => void }) {
+  return (
+    <>
+      <div class="row">
+        <label>
+          Size{' '}
+          <select
+            aria-label="Puzzle size"
+            value={puzzle.size}
+            onChange={(e) => onPuzzle(emptyPuzzle(Number((e.target as HTMLSelectElement).value)))}
+          >
+            {PUZZLE_SIZES.map((s) => <option value={s}>{s} × {s} ({s * s - 1}-puzzle)</option>)}
+          </select>
+        </label>
+        <label>
+          Heuristic{' '}
+          <select
+            aria-label="Heuristic"
+            value={puzzle.heuristic}
+            onChange={(e) => onPuzzle({ ...puzzle, heuristic: (e.target as HTMLSelectElement).value as PuzzleModel['heuristic'] })}
+          >
+            <option value="none">none (0)</option>
+            <option value="misplaced">misplaced tiles</option>
+            <option value="manhattan">Manhattan distance</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <button type="button" onClick={() => onPuzzle({ ...puzzle, start: shuffled(puzzle.goal, 10) })}>Shuffle 10 moves</button>
+        <button type="button" onClick={() => onPuzzle({ ...puzzle, start: shuffled(puzzle.goal, 40) })}>Shuffle 40 moves</button>
+        <button type="button" onClick={() => onPuzzle({ ...puzzle, goal: solvedBoard(puzzle.size) })}>Standard goal</button>
+      </div>
+      <p class="hint">
+        Each move slides a tile into the blank and costs 1. The states are the boards: {puzzle.size === 3 ? '181,440' : puzzle.size === 4 ? 'about 10 trillion' : '12'} can be
+        reached, too many to draw, so the canvas shows the boards.
+        {puzzle.heuristic === 'misplaced' && ' The heuristic counts the tiles out of place.'}
+        {puzzle.heuristic === 'manhattan' && ' The heuristic adds up the distance of each tile to its place: it is never less than the misplaced tiles, and never more than the moves left.'}
+      </p>
+    </>
+  );
+}
+
+export function ProblemPanel({ model, analysis, selection, onChange, onRename, onDelete, onKind, onGrid, onPuzzle }: Props) {
   const kindSelect = (
     <label>
       Problem{' '}
       <select
         aria-label="Problem type"
         data-testid="problem-type"
-        value={model.grid ? 'grid' : 'graph'}
-        onChange={(e) => onKind((e.target as HTMLSelectElement).value as 'graph' | 'grid')}
+        value={model.puzzle ? 'puzzle' : model.grid ? 'grid' : 'graph'}
+        onChange={(e) => onKind((e.target as HTMLSelectElement).value as ProblemKind)}
       >
         <option value="graph">graph</option>
         <option value="grid">grid</option>
+        <option value="puzzle">sliding puzzle</option>
       </select>
     </label>
   );
-  if (model.grid) {
+  if (model.grid || model.puzzle) {
     return (
       <div class="problem-panel">
         <div class="row">{kindSelect}</div>
-        <GridControls grid={model.grid} onGrid={onGrid} />
+        {model.grid && <GridControls grid={model.grid} onGrid={onGrid} />}
+        {model.puzzle && <PuzzleControls puzzle={model.puzzle} onPuzzle={onPuzzle} />}
         {analysis.problems.length > 0 && (
           <ul class="problems" data-testid="problems">
             {analysis.problems.map((p) => <li class={p.severity}>{p.message}</li>)}

@@ -22,11 +22,18 @@ import es.usc.citius.hipster.graph.GraphBuilder;
 import es.usc.citius.hipster.graph.GraphSearchProblem;
 import es.usc.citius.hipster.graph.HipsterGraph;
 import es.usc.citius.hipster.model.Node;
+import es.usc.citius.hipster.model.Transition;
 import es.usc.citius.hipster.model.function.HeuristicFunction;
+import es.usc.citius.hipster.model.function.TransitionFunction;
+import es.usc.citius.hipster.model.function.impl.BinaryOperation;
+import es.usc.citius.hipster.model.function.impl.ScalarOperation;
+import es.usc.citius.hipster.model.function.impl.StateTransitionFunction;
+import es.usc.citius.hipster.model.problem.ProblemBuilder;
 import es.usc.citius.hipster.model.impl.WeightedNode;
 import es.usc.citius.hipster.model.problem.SearchComponents;
 import es.usc.citius.hipster.model.problem.SearchProblem;
 
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -98,6 +105,11 @@ final class GraphSearchRunner {
     }
 
     static DStarLite.Heuristic<String, Double> pairHeuristic(GraphProblemSpec spec) {
+        if (spec.puzzle > 0) {
+            final String name = spec.heuristicName;
+            if (name.equals("none")) return null;
+            return (from, to) -> PuzzleBoards.distance(from, to, name);
+        }
         if (spec.heuristicScale <= 0) return null;
         final Map<String, double[]> positions = spec.positions;
         final double scale = spec.heuristicScale;
@@ -114,18 +126,59 @@ final class GraphSearchRunner {
         };
     }
 
-    private SearchProblem<Double, String, WeightedNode<Double, String, Double>> problem(boolean useHeuristic) {
+    @SuppressWarnings("rawtypes")
+    private SearchProblem problem(boolean useHeuristic) {
+        if (spec.puzzle > 0) return puzzleProblem(useHeuristic);
         HipsterGraph<String, Double> graph = buildGraph();
         GraphSearchProblem.FromVertex<String>.CostType<Double>.HeuristicType<Double> costs =
                 GraphSearchProblem.startingFrom(spec.start).goalAt(spec.goal).in(graph).takeCostsFromEdges();
         return useHeuristic ? costs.useHeuristicFunction(heuristic()).build() : costs.build();
     }
 
-    private SearchComponents<Double, String, Double> components(boolean useHeuristic) {
+    @SuppressWarnings("rawtypes")
+    private SearchComponents components(boolean useHeuristic) {
+        if (spec.puzzle > 0) return puzzleComponents(useHeuristic);
         HipsterGraph<String, Double> graph = buildGraph();
         GraphSearchProblem.FromVertex<String>.CostType<Double>.HeuristicType<Double> costs =
                 GraphSearchProblem.startingFrom(spec.start).goalAt(spec.goal).in(graph).takeCostsFromEdges();
         return useHeuristic ? costs.useHeuristicFunction(heuristic()).components() : costs.components();
+    }
+
+    // Sliding puzzle: the states are boards, each move costs 1 (like the generated code)
+    private HeuristicFunction<String, Double> puzzleHeuristic(boolean useHeuristic) {
+        final String goal = spec.goal;
+        final String name = useHeuristic ? spec.heuristicName : "none";
+        return state -> PuzzleBoards.distance(state, goal, name);
+    }
+
+    private SearchProblem<Void, String, WeightedNode<Void, String, Double>> puzzleProblem(boolean useHeuristic) {
+        return ProblemBuilder.create()
+                .initialState(spec.start)
+                .defineProblemWithoutActions()
+                .useTransitionFunction(new StateTransitionFunction<String>() {
+                    @Override
+                    public Iterable<String> successorsOf(String state) {
+                        return PuzzleBoards.moves(state);
+                    }
+                })
+                .useCostFunction(transition -> 1d)
+                .useHeuristicFunction(puzzleHeuristic(useHeuristic))
+                .build();
+    }
+
+    private SearchComponents<Void, String, Double> puzzleComponents(boolean useHeuristic) {
+        // Moves can be undone, so the predecessors of a board are its successors
+        TransitionFunction<Void, String> moves = new TransitionFunction<Void, String>() {
+            @Override
+            public Iterable<Transition<Void, String>> transitionsFrom(String state) {
+                List<Transition<Void, String>> result = new ArrayList<Transition<Void, String>>();
+                for (String next : PuzzleBoards.moves(state)) result.add(Transition.<String>create(state, next));
+                return result;
+            }
+        };
+        return new SearchComponents<Void, String, Double>(spec.start, spec.goal, transition -> 1d,
+                puzzleHeuristic(useHeuristic), moves, moves, BinaryOperation.doubleAdditionOp(),
+                ScalarOperation.doubleMultiplicationOp());
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

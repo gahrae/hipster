@@ -64,6 +64,10 @@ final class GraphProblemSpec {
     String algorithm;
     final Map<String, String> params = new LinkedHashMap<String, String>();
     int limit = 200000;
+    /** Size of the sliding puzzle (3 for the 8-puzzle), or 0 for a graph. States are boards like "123/4_6/758". */
+    int puzzle = 0;
+    /** Heuristic of a puzzle: none, misplaced or manhattan. */
+    String heuristicName = "none";
 
     static GraphProblemSpec parse(String text) {
         GraphProblemSpec spec = new GraphProblemSpec();
@@ -101,6 +105,12 @@ final class GraphProblemSpec {
                 } else if (key.equals("param")) {
                     expect(f, 3);
                     spec.params.put(f[1], f[2]);
+                } else if (key.equals("puzzle")) {
+                    expect(f, 2);
+                    spec.puzzle = Integer.parseInt(f[1]);
+                } else if (key.equals("heuristic")) {
+                    expect(f, 2);
+                    spec.heuristicName = f[1];
                 } else if (key.equals("limit")) {
                     expect(f, 2);
                     spec.limit = Integer.parseInt(f[1]);

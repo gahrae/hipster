@@ -57,7 +57,7 @@ for (const problem of [...EXAMPLES.map((e) => ({ id: e.id, text: e.text })), ...
       continue;
     }
     const trace = new Trace(result);
-    const test = generateTest(def, options, { found: result.found, path: trace.solutionPath, cost: trace.solutionCost });
+    const test = generateTest(def, options, { found: result.found, path: trace.solutionPath, cost: trace.solutionCost }, model.puzzle !== undefined);
     mkdirSync(join(out, 'src/test/java', dir), { recursive: true });
     writeFileSync(join(out, 'src/test/java', dir, 'ProblemTest.java'), test);
     tests++;

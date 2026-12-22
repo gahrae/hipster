@@ -3,6 +3,7 @@ import { distanceScale, heuristicValues } from './heuristic.ts';
 import { type GridModel, formatGrid, minCost } from './grid.ts';
 import { type GraphModel } from './model.ts';
 import { formatNumber } from './notation.ts';
+import { type PuzzleModel } from './puzzle.ts';
 
 export interface CodeOptions {
   packageName: string;
@@ -67,6 +68,7 @@ function describeParams(def: AlgorithmDef, params: ParamValues): string {
 }
 
 export function generateMain(model: GraphModel, def: AlgorithmDef, params: ParamValues, options: CodeOptions): string {
+  if (model.puzzle) return generatePuzzleMain(model.puzzle, def, params, options);
   const { packageName, className } = options;
   const grid = model.grid;
   const heuristic = def.usesHeuristic && !def.pairHeuristic ? heuristicValues(model) : {};
@@ -323,13 +325,14 @@ function gridSection(grid: GridModel, model: GraphModel, useHeuristic: boolean, 
 
 const MOVES_JAVA = ['{1, 0}', '{0, 1}', '{-1, 0}', '{0, -1}', '{1, 1}', '{-1, 1}', '{-1, -1}', '{1, -1}'];
 
-export function generateTest(def: AlgorithmDef, options: CodeOptions, expected: ExpectedResult): string {
+/** With puzzle, each step of the path must be a move of the puzzle instead of an edge of the graph. */
+export function generateTest(def: AlgorithmDef, options: CodeOptions, expected: ExpectedResult, puzzle = false): string {
   const { packageName, className } = options;
+  const node = puzzle ? PUZZLE_NODE : NODE;
   const o = [`package ${packageName};`, ''];
   if (expected.found) {
     o.push(
-      'import es.usc.citius.hipster.graph.GraphEdge;',
-      'import es.usc.citius.hipster.graph.HipsterGraph;',
+      ...(puzzle ? [] : ['import es.usc.citius.hipster.graph.GraphEdge;', 'import es.usc.citius.hipster.graph.HipsterGraph;']),
       'import es.usc.citius.hipster.model.impl.WeightedNode;',
       'import org.junit.jupiter.api.Test;',
       '',
@@ -358,16 +361,27 @@ export function generateTest(def: AlgorithmDef, options: CodeOptions, expected: 
   o.push('    @Test');
   if (expected.found) {
     o.push(`    void findsAPath${def.optimal ? 'OfTheSameCost' : ''}() {`);
-    o.push(`        ${NODE} goal = ${className}.solve();`);
+    o.push(`        ${node} goal = ${className}.solve();`);
     o.push('        assertNotNull(goal, "No path found");');
     o.push(`        List<String> path = ${className}.statePath(goal);`);
     o.push(`        assertTrue(path.get(0).equals(${className}.START) && path.get(path.size() - 1).equals(${className}.GOAL), "Path from START to GOAL");`);
-    o.push(`        HipsterGraph<String, Double> graph = ${className}.graph();`);
-    o.push('        for (int i = 1; i < path.size(); i++) {');
-    o.push('            assertTrue(connected(graph, path.get(i - 1), path.get(i)), "No edge from " + path.get(i - 1) + " to " + path.get(i));');
-    o.push('        }');
+    if (puzzle) {
+      o.push('        for (int i = 1; i < path.size(); i++) {');
+      o.push(`            assertTrue(${className}.moves(path.get(i - 1)).contains(path.get(i)), "No move from " + path.get(i - 1) + " to " + path.get(i));`);
+      o.push('        }');
+    } else {
+      o.push(`        HipsterGraph<String, Double> graph = ${className}.graph();`);
+      o.push('        for (int i = 1; i < path.size(); i++) {');
+      o.push('            assertTrue(connected(graph, path.get(i - 1), path.get(i)), "No edge from " + path.get(i - 1) + " to " + path.get(i));');
+      o.push('        }');
+    }
     if (def.optimal) o.push(`        assertEquals(${javaDouble(expected.cost ?? 0)}, goal.getCost(), 1e-6);`);
-    o.push('    }', '');
+    o.push('    }');
+    if (puzzle) {
+      o.push('}', '');
+      return o.join('\n');
+    }
+    o.push('');
     o.push('    private static boolean connected(HipsterGraph<String, Double> graph, String from, String to) {');
     o.push('        for (GraphEdge<String, Double> e : graph.edgesOf(from)) {');
     o.push('            if (e.getVertex1().equals(from) && e.getVertex2().equals(to)) return true;');
@@ -457,7 +471,9 @@ export function generateReadme(model: GraphModel, def: AlgorithmDef, options: Co
                                links: ProjectLinks = { designer: DESIGNER_URL }): string {
   const dir = options.packageName.replace(/\./g, '/');
   const grid = model.grid;
-  const what = grid
+  const what = model.puzzle
+    ? `the ${model.puzzle.size * model.puzzle.size - 1}-puzzle`
+    : grid
     ? `a ${grid.width} × ${grid.height} grid with ${grid.moves} moves`
     : `a ${model.directed ? 'directed' : 'undirected'} graph of ${model.nodes.length} states and ${model.edges.length} edges`;
   const o = [
@@ -488,7 +504,7 @@ export function generateReadme(model: GraphModel, def: AlgorithmDef, options: Co
   );
   if (expected) o.push('mvn test                # runs the JUnit test');
   o.push('```', '', '## Files', '');
-  o.push(`- \`src/main/java/${dir}/${options.className}.java\`: the problem (${grid ? 'the map and the graph built from it' : 'the graph'}, the start, the goal${def.usesHeuristic ? ', the heuristic' : ''}) and \`solve()\`, which runs ${def.name}.`);
+  o.push(`- \`src/main/java/${dir}/${options.className}.java\`: the problem (${model.puzzle ? 'the moves of the puzzle' : grid ? 'the map and the graph built from it' : 'the graph'}, the start, the goal${def.usesHeuristic ? ', the heuristic' : ''}) and \`solve()\`, which runs ${def.name}.`);
   if (expected) {
     const checks = expected.found
       ? `checks that \`solve()\` finds a path from the start to the goal${def.optimal ? ' with the cost found in the designer' : ''}`
@@ -499,7 +515,9 @@ export function generateReadme(model: GraphModel, def: AlgorithmDef, options: Co
   o.push(
     '## Next steps',
     '',
-    `- Change the problem in \`${grid ? 'MAP' : 'graph()'}\`, or build your own \`SearchProblem\` with \`ProblemBuilder\` for states that aren't in a graph.`,
+    model.puzzle
+      ? '- Change `START` or `GOAL`, or the heuristic in `distance()`.'
+      : `- Change the problem in \`${grid ? 'MAP' : 'graph()'}\`, or build your own \`SearchProblem\` with \`ProblemBuilder\` for states that aren't in a graph.`,
     '- [Which algorithm should I use?](https://gahrae.github.io/hipster/algorithm-guide.html)',
     '',
   );
@@ -515,8 +533,182 @@ export function generateProject(model: GraphModel, def: AlgorithmDef, params: Pa
     { path: `src/main/java/${dir}/${options.className}.java`, content: generateMain(model, def, params, options) },
   ];
   if (expected) {
-    files.push({ path: `src/test/java/${dir}/${options.className}Test.java`, content: generateTest(def, options, expected) });
+    files.push({ path: `src/test/java/${dir}/${options.className}Test.java`, content: generateTest(def, options, expected, model.puzzle !== undefined) });
   }
   files.push({ path: 'README.md', content: generateReadme(model, def, options, expected, links) });
   return files;
+}
+
+const PUZZLE_NODE = 'WeightedNode<Void, String, Double>';
+
+const PUZZLE_HEURISTICS = {
+  misplaced: 'Number of tiles out of place (the blank isn\'t counted)',
+  manhattan: 'Sum of the distances of the tiles to their place in the other board (the blank isn\'t counted)',
+};
+
+/**
+ * Sliding puzzle: the states are boards like "123/4_6/758" and the successors are computed by
+ * moves(), the same code as PuzzleBoards.java in the designer runtime.
+ */
+function generatePuzzleMain(p: PuzzleModel, def: AlgorithmDef, params: ParamValues, options: CodeOptions): string {
+  const { packageName, className } = options;
+  const heuristic = def.usesHeuristic ? p.heuristic : 'none';
+  const imports = new Set([
+    'es.usc.citius.hipster.algorithm.Hipster',
+    'es.usc.citius.hipster.model.impl.WeightedNode',
+    'java.util.ArrayList',
+    'java.util.List',
+  ]);
+  const o: string[] = [];
+  o.push(`    /** Boards are written row by row, rows separated by '/', with '_' for the blank. */`);
+  o.push(`    public static final String START = ${str(p.start)};`);
+  o.push(`    public static final String GOAL = ${str(p.goal)};`);
+  o.push(`    public static final int SIZE = ${p.size};`);
+  o.push('');
+  o.push('    private static final int[][] DIRECTIONS = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};');
+  o.push('');
+  o.push('    /** Boards reached in one move: the blank moves up, down, left or right (the tile there slides into it). */');
+  o.push('    public static List<String> moves(String board) {');
+  o.push('        char[] cells = board.replace("/", "").toCharArray();');
+  o.push("        int blank = new String(cells).indexOf('_');");
+  o.push('        List<String> result = new ArrayList<>();');
+  o.push('        for (int[] d : DIRECTIONS) {');
+  o.push('            int row = blank / SIZE + d[0];');
+  o.push('            int col = blank % SIZE + d[1];');
+  o.push('            if (row < 0 || col < 0 || row >= SIZE || col >= SIZE) continue;');
+  o.push('            char[] next = cells.clone();');
+  o.push('            next[blank] = next[row * SIZE + col];');
+  o.push("            next[row * SIZE + col] = '_';");
+  o.push('            StringBuilder sb = new StringBuilder();');
+  o.push('            for (int i = 0; i < next.length; i++) {');
+  o.push("                if (i > 0 && i % SIZE == 0) sb.append('/');");
+  o.push('                sb.append(next[i]);');
+  o.push('            }');
+  o.push('            result.add(sb.toString());');
+  o.push('        }');
+  o.push('        return result;');
+  o.push('    }');
+  o.push('');
+  if (heuristic !== 'none') {
+    o.push(`    /** ${PUZZLE_HEURISTICS[heuristic]}: never more than the number of moves left. */`);
+    o.push('    public static double distance(String a, String b) {');
+    o.push('        String x = a.replace("/", "");');
+    o.push('        String y = b.replace("/", "");');
+    o.push('        double d = 0;');
+    o.push('        for (int i = 0; i < x.length(); i++) {');
+    o.push("            if (x.charAt(i) == '_') continue;");
+    o.push('            int j = y.indexOf(x.charAt(i));');
+    o.push(heuristic === 'misplaced'
+      ? '            if (i != j) d++;'
+      : '            d += Math.abs(i / SIZE - j / SIZE) + Math.abs(i % SIZE - j % SIZE);');
+    o.push('        }');
+    o.push('        return d;');
+    o.push('    }');
+    o.push('');
+  }
+  const h = heuristic !== 'none' && !def.pairHeuristic ? 'state -> distance(state, GOAL)' : 'state -> 0d';
+  if (def.components) {
+    imports.add('es.usc.citius.hipster.model.Transition');
+    imports.add('es.usc.citius.hipster.model.function.TransitionFunction');
+    imports.add('es.usc.citius.hipster.model.function.impl.BinaryOperation');
+    imports.add('es.usc.citius.hipster.model.function.impl.ScalarOperation');
+    imports.add('es.usc.citius.hipster.model.problem.SearchComponents');
+    o.push('    /** Every move costs 1. Moves can be undone, so the predecessors of a board are its successors. */');
+    o.push('    public static SearchComponents<Void, String, Double> components() {');
+    o.push('        TransitionFunction<Void, String> transitions = state -> {');
+    o.push('            List<Transition<Void, String>> result = new ArrayList<>();');
+    o.push('            for (String next : moves(state)) result.add(Transition.create(state, next));');
+    o.push('            return result;');
+    o.push('        };');
+    o.push(`        return new SearchComponents<>(START, GOAL, transition -> 1d, ${h}, transitions, transitions,`);
+    o.push('                BinaryOperation.doubleAdditionOp(), ScalarOperation.doubleMultiplicationOp());');
+  } else {
+    imports.add('es.usc.citius.hipster.model.function.impl.StateTransitionFunction');
+    imports.add('es.usc.citius.hipster.model.problem.ProblemBuilder');
+    imports.add('es.usc.citius.hipster.model.problem.SearchProblem');
+    o.push('    /** Every move costs 1. */');
+    o.push(`    public static SearchProblem<Void, String, ${PUZZLE_NODE}> problem() {`);
+    o.push('        return ProblemBuilder.create()');
+    o.push('                .initialState(START)');
+    o.push('                .defineProblemWithoutActions()');
+    o.push('                .useTransitionFunction(new StateTransitionFunction<String>() {');
+    o.push('                    @Override');
+    o.push('                    public Iterable<String> successorsOf(String board) {');
+    o.push('                        return moves(board);');
+    o.push('                    }');
+    o.push('                })');
+    o.push('                .useCostFunction(transition -> 1d)');
+    if (heuristic !== 'none') o.push(`                .useHeuristicFunction(${h})`);
+    o.push('                .build();');
+  }
+  o.push('    }');
+  o.push('');
+  const input = def.components ? 'components()' : 'problem()';
+  let args = paramArgs(def, params);
+  if (def.pairHeuristic) {
+    args = heuristic !== 'none' ? ', (from, to) -> distance(from, to)' : ', null';
+  }
+  const create = `Hipster.${def.factory}(${input}${args})`;
+  o.push('    /**');
+  o.push(`     * Solves the puzzle from START to GOAL with ${def.name}${describeParams(def, params)}.`);
+  o.push('     *');
+  o.push("     * @return the goal node (call path() for the moves), or null if the goal can't be reached");
+  o.push('     */');
+  o.push(`    public static ${PUZZLE_NODE} solve() {`);
+  if (def.run === 'exhaust') {
+    imports.add('java.util.Iterator');
+    o.push(def.id === 'arastar'
+      ? '        // ARA* returns the goal node once per search, each time with a cheaper path: keep the last one'
+      : '        // The cost found by Bellman-Ford is only optimal when its iterator ends: keep the last goal node');
+    o.push(`        ${PUZZLE_NODE} best = null;`);
+    o.push(`        Iterator<${PUZZLE_NODE}> it = ${create}.iterator();`);
+    o.push('        while (it.hasNext()) {');
+    o.push(`            ${PUZZLE_NODE} node = it.next();`);
+    o.push('            if (GOAL.equals(node.state())) best = node;');
+    o.push('        }');
+    o.push('        return best;');
+  } else {
+    o.push('        // search() returns the last node visited when the goal is not found');
+    o.push(`        ${PUZZLE_NODE} node = ${create}.search(GOAL).getGoalNode();`);
+    o.push('        return node != null && GOAL.equals(node.state()) ? node : null;');
+  }
+  o.push('    }');
+  o.push('');
+  o.push('    /** Boards of the path to a node, from the start. */');
+  o.push(`    public static List<String> statePath(${PUZZLE_NODE} node) {`);
+  o.push('        List<String> states = new ArrayList<>();');
+  o.push(`        for (${PUZZLE_NODE} n : node.path()) {`);
+  o.push('            states.add(n.state());');
+  o.push('        }');
+  o.push('        return states;');
+  o.push('    }');
+  o.push('');
+  o.push('    public static void main(String[] args) {');
+  o.push(`        ${PUZZLE_NODE} goal = solve();`);
+  o.push('        if (goal == null) {');
+  o.push('            System.out.println("No solution from " + START + " to " + GOAL);');
+  o.push('            return;');
+  o.push('        }');
+  o.push('        List<String> path = statePath(goal);');
+  o.push('        System.out.println((path.size() - 1) + " moves:");');
+  o.push('        for (String board : path) {');
+  o.push('            System.out.println(board.replace("/", "\\n").replace(\'_\', \' \') + "\\n");');
+  o.push('        }');
+  o.push('    }');
+
+  const header = [
+    `package ${packageName};`,
+    '',
+    ...[...imports].filter((i) => !i.startsWith('java.')).sort().map((i) => `import ${i};`),
+    '',
+    ...[...imports].filter((i) => i.startsWith('java.')).sort().map((i) => `import ${i};`),
+    '',
+    '/**',
+    ` * ${def.name} solves the ${p.size * p.size - 1}-puzzle from START to GOAL.`,
+    ' * Generated by the Hipster problem designer.',
+    ' */',
+    `public class ${className} {`,
+    '',
+  ];
+  return [...header, ...o, '}', ''].join('\n');
 }

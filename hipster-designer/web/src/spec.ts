@@ -4,6 +4,13 @@ import { type GraphModel } from './model.ts';
 
 /** Text sent to the Java runtime (see GraphProblemSpec.java). */
 export function toRuntimeSpec(model: GraphModel, def: AlgorithmDef, params: ParamValues, limit: number): string {
+  if (model.puzzle) {
+    const p = model.puzzle;
+    const lines = [`puzzle ${p.size}`, `start ${p.start}`, `goal ${p.goal}`, `heuristic ${def.usesHeuristic ? p.heuristic : 'none'}`, `algorithm ${def.id}`];
+    for (const [name, value] of Object.entries(cleanParams(def, params))) lines.push(`param ${name} ${value}`);
+    lines.push(`limit ${limit}`);
+    return lines.join('\n') + '\n';
+  }
   const lines = [`graph ${model.directed ? 'directed' : 'undirected'}`];
   for (const e of model.edges) lines.push(`edge ${e.from} ${e.to} ${e.weight}`);
   lines.push(`start ${model.start}`, `goal ${model.goal}`);

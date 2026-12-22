@@ -123,6 +123,9 @@ final class ReplanningRunner {
     }
 
     private void check() {
+        if (before.puzzle > 0 || after.puzzle > 0) {
+            throw new IllegalArgumentException("Replanning works on graphs and grids, not on puzzles");
+        }
         String id = before.algorithm;
         if (!id.equals("lpastar") && !id.equals("dstarlite")) {
             throw new IllegalArgumentException("Only LPA* and D* Lite can replan");

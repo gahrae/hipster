@@ -12,7 +12,7 @@ export function guideLink(model: GraphModel, analysis: Analysis, base = '../algo
     ['goal', 'path'],
     ['changes', 'static'],
     ['costs', analysis.negativeWeights ? 'negative' : weights.size <= 1 ? 'equal' : 'positive'],
-    ['heuristic', model.heuristic === 'none' ? 'none' : analysis.overestimates ? 'rough' : 'admissible'],
+    ['heuristic', (model.puzzle ? model.puzzle.heuristic : model.heuristic) === 'none' ? 'none' : analysis.overestimates ? 'rough' : 'admissible'],
     // The designer's problems fit in memory, and it knows the goal and the edges into each state
     ['memory', 'plenty'],
     ['backward', 'yes'],
