@@ -98,6 +98,9 @@ test('generates the Java code and the test', async ({ page }) => {
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download Maven project' }).click();
   expect((await download).suggestedFilename()).toBe('GraphProblem.zip');
+  await page.getByRole('tab', { name: 'README.md' }).click();
+  await expect(page.getByTestId('code')).toContainText('mvn compile exec:java');
+  await expect(page.getByTestId('code')).toContainText('[Open this problem in the designer](http://localhost:4173/#g=');
 });
 
 test('opens a shared link', async ({ page }) => {

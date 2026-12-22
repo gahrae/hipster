@@ -530,6 +530,7 @@ export function App() {
               options={options}
               expected={expected}
               blocking={analysis.blocking}
+              links={{ designer: location.href.replace(/#.*$/, ''), problem: location.href.replace(/#.*$/, '') + makeFragment(text, algorithmId) }}
               onOptions={setOptions}
             />
           )}

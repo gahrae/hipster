@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { algorithmById } from './algorithms.ts';
-import { generateMain, generateProject, generateTest, validClassName, validPackageName } from './codegen.ts';
+import { generateMain, generateProject, generateTest, validClassName, validPackageName, generateReadme } from './codegen.ts';
 import { placeNodes } from './model.ts';
 import { parseNotation } from './notation.ts';
 import { decodeShare, encodeShare, makeFragment, readFragment } from './share.ts';
@@ -62,8 +62,21 @@ describe('generateTest', () => {
 
   it('is only part of the project after a run', () => {
     const def = algorithmById('bfs')!;
-    expect(generateProject(model, def, {}, options).map((f) => f.path)).toEqual(['pom.xml', 'src/main/java/com/example/Route.java']);
+    expect(generateProject(model, def, {}, options).map((f) => f.path)).toEqual(['pom.xml', 'src/main/java/com/example/Route.java', 'README.md']);
     expect(generateProject(model, def, {}, options, { found: false }).map((f) => f.path)).toContain('src/test/java/com/example/RouteTest.java');
+  });
+});
+
+describe('generateReadme', () => {
+  it('explains how to run the project', () => {
+    const readme = generateReadme(model, algorithmById('astar')!, options, { found: true, path: ['A', 'B'], cost: 1 },
+      { designer: 'https://example.org/designer/', problem: 'https://example.org/designer/#g=abc&a=astar' });
+    expect(readme).toContain('# Route');
+    expect(readme).toContain('[Open this problem in the designer](https://example.org/designer/#g=abc&a=astar)');
+    expect(readme).toContain('mvn install -pl hipster-core -am -DskipTests -Dmaven.javadoc.skip=true');
+    expect(readme).toContain('mvn compile exec:java');
+    expect(readme).toContain('mvn test');
+    expect(generateReadme(model, algorithmById('bfs')!, options)).not.toContain('mvn test');
   });
 });
 

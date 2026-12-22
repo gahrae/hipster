@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { AlgorithmDef, ParamValues } from '../algorithms.ts';
-import { type CodeOptions, type ExpectedResult, HIPSTER_VERSION, generateProject, validClassName, validPackageName } from '../codegen.ts';
+import { type CodeOptions, type ExpectedResult, HIPSTER_VERSION, type ProjectLinks, generateProject, validClassName, validPackageName } from '../codegen.ts';
 import type { GraphModel } from '../model.ts';
 import { zip } from '../zip.ts';
 
@@ -11,6 +11,7 @@ interface Props {
   options: CodeOptions;
   expected?: ExpectedResult;
   blocking: boolean;
+  links?: ProjectLinks;
   onOptions: (o: CodeOptions) => void;
 }
 
@@ -23,13 +24,14 @@ function download(name: string, data: BlobPart, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function CodePanel({ model, algorithm, params, options, expected, blocking, onOptions }: Props) {
+export function CodePanel({ model, algorithm, params, options, expected, blocking, links, onOptions }: Props) {
   const [tab, setTab] = useState(0);
   const [copied, setCopied] = useState(false);
   const optionsValid = validClassName(options.className) && validPackageName(options.packageName);
   if (blocking) return <p class="hint">Fix the errors in the problem to generate the code.</p>;
-  const files = optionsValid ? generateProject(model, algorithm, params, options, expected) : [];
-  const shown = files[tab === 0 ? 1 : tab === 1 ? 2 : 0];
+  const files = optionsValid ? generateProject(model, algorithm, params, options, expected, links) : [];
+  const labels = [`${options.className}.java`, `${options.className}Test.java`, 'pom.xml', 'README.md'];
+  const shown = files.find((f) => f.path.endsWith('/' + labels[tab]) || f.path === labels[tab]);
 
   return (
     <div class="code-panel">
@@ -57,13 +59,13 @@ export function CodePanel({ model, algorithm, params, options, expected, blockin
       {optionsValid && (
         <>
           <div class="tabs small" role="tablist">
-            {[`${options.className}.java`, `${options.className}Test.java`, 'pom.xml'].map((label, i) => (
+            {labels.map((label, i) => (
               <button type="button" role="tab" aria-selected={tab === i} class={tab === i ? 'active' : ''} onClick={() => setTab(i)}>
                 {label}
               </button>
             ))}
           </div>
-          {tab === 1 && !expected
+          {!shown
             ? <p class="hint" data-testid="test-hint">Run the search to generate the test: it checks the path and the cost found here.</p>
             : (
               <>
@@ -94,7 +96,7 @@ export function CodePanel({ model, algorithm, params, options, expected, blockin
           </div>
           <p class="hint">
             The project uses hipster-core {HIPSTER_VERSION}, which isn't on Maven Central yet: run <code>mvn install</code> in a
-            clone of the Hipster repository first.{!expected && ' Run the search to include the test.'}
+            clone of the Hipster repository first. The project's README.md explains how.{!expected && ' Run the search to include the test.'}
           </p>
         </>
       )}
