@@ -15,6 +15,7 @@ import { formatQueens, parseQueens, queensToModel } from './queens.ts';
  *   heuristic distance    (none, distance or table)
  *   h A 5                 (heuristic table value)
  *   pos A 120 40          (position on the canvas)
+ *   objectives time toll  (multiobjective: each edge has two costs, "A -- B 7 1")
  *   # comment
  *
  * or a grid (see grid.ts):
@@ -50,7 +51,10 @@ export interface ParseResult {
   diagnostics: Diagnostic[];
 }
 
-const KEYWORDS = ['directed', 'undirected', 'node', 'start', 'goal', 'heuristic', 'h', 'pos'];
+const KEYWORDS = ['directed', 'undirected', 'node', 'start', 'goal', 'heuristic', 'h', 'pos', 'objectives'];
+
+/** Names of the two costs of a multiobjective graph: they become Java fields in the generated code. */
+export const OBJECTIVE_NAME = /^[a-z][A-Za-z0-9]*$/;
 
 export function parseNotation(text: string): ParseResult {
   const lines = text.split(/\r?\n/);
@@ -76,6 +80,7 @@ export function parseNotation(text: string): ParseResult {
   const nodeIndex = new Map<string, number>();
   let directedLine = 0;
   let heuristicSet = false;
+  let objectivesLine = 0;
   const edgeOps: { op: string; line: number }[] = [];
 
   const error = (line: number, message: string) => diagnostics.push({ line, severity: 'error', message });
@@ -107,17 +112,19 @@ export function parseNotation(text: string): ParseResult {
     if (!content) return;
     const t = content.split(/\s+/);
 
-    // Edges: A -- B [w], A -> B [w], A <- B [w]
+    // Edges: A -- B [w], A -> B [w], A <- B [w], and A -- B w1 w2 with two costs
     if (t.length >= 3 && (t[1] === '--' || t[1] === '->' || t[1] === '<-')) {
-      if (t.length > 4) {
+      if (t.length > 5) {
         error(line, 'An edge is written "A -- B 4": two nodes and an optional weight');
         return;
       }
-      const weight = t.length === 4 ? number(t[3], line, 'The weight') : 1;
+      const weight = t.length >= 4 ? number(t[3], line, 'The weight') : 1;
       if (weight === undefined) return;
+      const weight2 = t.length === 5 ? number(t[4], line, 'The second cost') : undefined;
+      if (t.length === 5 && weight2 === undefined) return;
       const [from, to] = t[1] === '<-' ? [t[2], t[0]] : [t[0], t[2]];
       if (!addNode(from, line) || !addNode(to, line)) return;
-      model.edges.push({ from, to, weight });
+      model.edges.push(weight2 === undefined ? { from, to, weight } : { from, to, weight, weight2 });
       edgeOps.push({ op: t[1], line });
       return;
     }
@@ -136,6 +143,13 @@ export function parseNotation(text: string): ParseResult {
         }
         model.directed = keyword === 'directed';
         directedLine = line;
+        return;
+      case 'objectives':
+        if (t.length !== 3 || !OBJECTIVE_NAME.test(t[1]) || !OBJECTIVE_NAME.test(t[2]) || t[1] === t[2]) {
+          return error(line, 'Write "objectives time toll": the names of the two costs (letters and digits, starting with a lowercase letter)');
+        }
+        model.objectives = [t[1], t[2]];
+        objectivesLine = line;
         return;
       case 'node':
         if (t.length !== 2) return error(line, 'Write "node NAME"');
@@ -188,6 +202,17 @@ export function parseNotation(text: string): ParseResult {
       error(line, 'This graph is undirected: use -- for its edges (or write "directed" at the top)');
     }
   }
+  model.edges.forEach((e, i) => {
+    const line = edgeOps[i].line;
+    if (model.objectives && e.weight2 === undefined) {
+      error(line, `This graph has two costs (${model.objectives.join(' and ')}): write both, as in "A -- B 7 1"`);
+    } else if (!model.objectives && e.weight2 !== undefined) {
+      error(line, 'Two costs need an "objectives" line naming them, like "objectives time toll"');
+    }
+  });
+  if (model.objectives && model.heuristic !== 'none') {
+    error(objectivesLine, 'Multiobjective search uses no heuristic: remove the heuristic lines');
+  }
   diagnostics.sort((a, b) => a.line - b.line);
   return { model, diagnostics };
 }
@@ -213,13 +238,16 @@ export function formatNotation(model: GraphModel): string {
   if (model.puzzle) return formatPuzzle(model.puzzle);
   if (model.queens) return formatQueens(model.queens);
   const out: string[] = [model.directed ? 'directed' : 'undirected'];
+  if (model.objectives) out.push(`objectives ${model.objectives.join(' ')}`);
   if (model.start) out.push(`start ${model.start}`);
   if (model.goal) out.push(`goal ${model.goal}`);
   if (model.heuristic !== 'none') out.push(`heuristic ${model.heuristic}`);
   const op = model.directed ? '->' : '--';
   if (model.edges.length) out.push('');
   for (const e of model.edges) {
-    out.push(`${e.from} ${op} ${e.to}${e.weight === 1 ? '' : ' ' + formatNumber(e.weight)}`);
+    out.push(model.objectives
+      ? `${e.from} ${op} ${e.to} ${formatNumber(e.weight)} ${formatNumber(e.weight2 ?? 1)}`
+      : `${e.from} ${op} ${e.to}${e.weight === 1 ? '' : ' ' + formatNumber(e.weight)}`);
   }
   const inEdges = new Set(model.edges.flatMap((e) => [e.from, e.to]));
   const lonely = model.nodes.filter((n) => !inEdges.has(n.name) && n.x === undefined);

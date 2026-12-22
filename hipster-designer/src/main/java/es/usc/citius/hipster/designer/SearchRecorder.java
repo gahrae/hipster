@@ -45,6 +45,8 @@ final class SearchRecorder {
     private final List<Integer> solutions = new ArrayList<Integer>();
     private Node<?, String, ?> goalNode;
     private boolean limitReached;
+    /** Multiobjective search: the nodes of the paths to the goal that no other path dominates. */
+    private List<Integer> front;
 
     /**
      * @param goal goal state, or null when the goal is any node with an estimation of 0 (local
@@ -81,6 +83,23 @@ final class SearchRecorder {
         if (!(node instanceof HeuristicNode)) return false;
         Object e = ((HeuristicNode<?, ?, ?, ?>) node).getEstimation();
         return e instanceof Double && (Double) e == 0;
+    }
+
+    /** Records the Pareto front of a multiobjective search, sorted by the first cost, then the second. */
+    void setFront(java.util.Collection<? extends Node<?, String, ?>> nodes) {
+        List<Node<?, String, ?>> sorted = new ArrayList<Node<?, String, ?>>(nodes);
+        java.util.Collections.sort(sorted, new java.util.Comparator<Node<?, String, ?>>() {
+            @Override
+            public int compare(Node<?, String, ?> a, Node<?, String, ?> b) {
+                ParetoCost x = (ParetoCost) ((CostNode<?, ?, ?, ?>) a).getCost();
+                ParetoCost y = (ParetoCost) ((CostNode<?, ?, ?, ?>) b).getCost();
+                int c = Double.compare(x.first, y.first);
+                return c != 0 ? c : Double.compare(x.second, y.second);
+            }
+        });
+        front = new ArrayList<Integer>();
+        for (Node<?, String, ?> n : sorted) front.add(record(n));
+        goalNode = sorted.isEmpty() ? null : sorted.get(0);
     }
 
     Node<?, String, ?> getGoalNode() {
@@ -132,6 +151,12 @@ final class SearchRecorder {
         if (node instanceof CostNode) {
             Object c = ((CostNode<?, ?, ?, ?>) node).getCost();
             if (c instanceof Double) cost = (Double) c;
+            if (c instanceof ParetoCost) {
+                // Multiobjective: the two costs take the places of the cost and the estimation
+                nodeIds.put(node, nodes.size());
+                nodes.add(new double[]{stateId(node.state()), parent, ((ParetoCost) c).first, ((ParetoCost) c).second});
+                return;
+            }
         }
         if (node instanceof HeuristicNode) {
             Object e = ((HeuristicNode<?, ?, ?, ?>) node).getEstimation();
@@ -165,6 +190,11 @@ final class SearchRecorder {
         json.name("steps").beginArray();
         for (int s : steps) json.value(s);
         json.endArray();
+        if (front != null) {
+            json.name("front").beginArray();
+            for (int f : front) json.value(f);
+            json.endArray();
+        }
         json.name("solutions").beginArray();
         for (int s : solutions) json.value(s);
         json.endArray();

@@ -197,7 +197,7 @@ export function GraphCanvas(props: Props) {
       cy.edges().remove();
       const edges: ElementDefinition[] = model.edges.map((e, index) => ({
         group: 'edges',
-        data: { id: 'e:' + index, index, source: 'n:' + e.from, target: 'n:' + e.to, label: formatNumber(e.weight) },
+        data: { id: 'e:' + index, index, source: 'n:' + e.from, target: 'n:' + e.to, label: model.objectives ? `${formatNumber(e.weight)} / ${formatNumber(e.weight2 ?? 1)}` : formatNumber(e.weight) },
         classes: model.directed ? 'directed' : '',
       }));
       cy.add(edges);

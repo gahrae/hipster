@@ -58,4 +58,11 @@ export const EXAMPLES: Example[] = [
     algorithm: 'hillclimbing',
     text: "# 8 queens, all in the first column: 28 pairs attack each other. Hill climbing gets stuck in a local minimum;\n# try random-restart hill climbing, tabu search or simulated annealing.\nqueens 8\nstart 0 0 0 0 0 0 0 0\nseed 1\n",
   },
+  {
+    id: 'tradeoffs',
+    name: 'Fast or cheap (two costs)',
+    description: 'Each road has a time and a toll: Multiobjective LS finds every route that no other beats on both.',
+    algorithm: 'multiobjective',
+    text: "# Each road has two costs: minutes and toll. The toll roads are fast; the free roads are slow.\n# No route is best on both: Multiobjective LS finds the routes that no other route beats on both (the Pareto front).\nundirected\nobjectives time toll\nstart Home\ngoal Office\n\nHome -- A 10 2\nHome -- B 15 0\nHome -- D 30 0\nA -- C 8 4\nA -- D 12 0\nB -- D 10 0\nB -- E 9 0\nC -- F 7 3\nC -- D 6 1\nD -- F 14 0\nD -- E 8 0\nE -- Office 25 0\nF -- Office 9 2\nD -- Office 28 0\n\npos Home 60 220\npos A 200 100\npos B 200 340\npos C 360 60\npos D 360 220\npos E 360 360\npos F 520 140\npos Office 660 220\n",
+  },
 ];

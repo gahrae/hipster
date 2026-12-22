@@ -6,7 +6,7 @@ import { MAX_QUEENS, MIN_QUEENS, type QueensModel, conflicts, randomQueens, resi
 import { PUZZLE_SIZES, type PuzzleModel, emptyPuzzle, shuffled, solvedBoard } from '../puzzle.ts';
 import type { Selection } from './GraphCanvas.tsx';
 
-export type ProblemKind = 'graph' | 'grid' | 'puzzle' | 'queens';
+export type ProblemKind = 'graph' | 'multi' | 'grid' | 'puzzle' | 'queens';
 
 interface Props {
   model: GraphModel;
@@ -183,10 +183,11 @@ export function ProblemPanel({ model, analysis, selection, onChange, onRename, o
       <select
         aria-label="Problem type"
         data-testid="problem-type"
-        value={model.queens ? 'queens' : model.puzzle ? 'puzzle' : model.grid ? 'grid' : 'graph'}
+        value={model.queens ? 'queens' : model.puzzle ? 'puzzle' : model.grid ? 'grid' : model.objectives ? 'multi' : 'graph'}
         onChange={(e) => onKind((e.target as HTMLSelectElement).value as ProblemKind)}
       >
         <option value="graph">graph</option>
+        <option value="multi">graph with two costs</option>
         <option value="grid">grid</option>
         <option value="puzzle">sliding puzzle</option>
         <option value="queens">N-Queens (local search)</option>
@@ -232,6 +233,9 @@ export function ProblemPanel({ model, analysis, selection, onChange, onRename, o
             <option value="directed">directed</option>
           </select>
         </label>
+        {model.objectives ? (
+          <p class="hint">Each edge has two costs: {model.objectives[0]} / {model.objectives[1]}.</p>
+        ) : (
         <label>
           Heuristic{' '}
           <select
@@ -244,6 +248,7 @@ export function ProblemPanel({ model, analysis, selection, onChange, onRename, o
             <option value="table">table of values</option>
           </select>
         </label>
+        )}
       </div>
 
       {node && (
@@ -298,9 +303,15 @@ export function ProblemPanel({ model, analysis, selection, onChange, onRename, o
           <legend>Edge {edge.from} {model.directed ? '→' : '—'} {edge.to}</legend>
           <div class="row">
             <label>
-              Weight{' '}
-              <NumberInput label="Weight" testId="edge-weight" value={edge.weight} onCommit={(v) => update((m) => { m.edges[selection.index].weight = v; })} />
+              {model.objectives ? model.objectives[0] : 'Weight'}{' '}
+              <NumberInput label={model.objectives ? model.objectives[0] : 'Weight'} testId="edge-weight" value={edge.weight} onCommit={(v) => update((m) => { m.edges[selection.index].weight = v; })} />
             </label>
+            {model.objectives && (
+              <label>
+                {model.objectives[1]}{' '}
+                <NumberInput label={model.objectives[1]} testId="edge-weight2" value={edge.weight2 ?? 1} onCommit={(v) => update((m) => { m.edges[selection.index].weight2 = v; })} />
+              </label>
+            )}
             {model.directed && (
               <button type="button" onClick={() => update((m) => { const e = m.edges[selection.index]; [e.from, e.to] = [e.to, e.from]; })}>
                 Reverse

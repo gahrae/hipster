@@ -20,6 +20,8 @@ code and a JUnit test. It is published at https://gahrae.github.io/hipster/desig
 - **Local search**: N-Queens with hill climbing (plain, enforced, stochastic, first-choice, random restarts), tabu
   search and simulated annealing (`LocalSearches`). The page plots the score at each step. Seeded random numbers
   (`JdkRandom` keeps the JDK's `nextInt(bound)` in TeaVM) make the generated code end on the same board.
+- **Two costs**: graphs whose edges have two costs (`objectives time toll`), searched with Multiobjective LS. The
+  page shows the Pareto front as a chart and a table, and draws the selected route (`ParetoCost`).
 - **Replanning**: after an LPA* or D* Lite run, change the problem (weights, edges, walls on a grid) and click
   Replan: the algorithm repairs its path instead of searching again, and the page shows how many steps the repair
   took against a new search (`ReplanningRunner`).

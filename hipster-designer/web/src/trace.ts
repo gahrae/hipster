@@ -19,6 +19,11 @@ export interface RunSuccess {
   steps: number[];
   /** Nodes with the goal state, in order (several for ARA*). */
   solutions: number[];
+  /**
+   * Multiobjective search: the nodes of the Pareto front, sorted by the first cost. Their cost and
+   * estimation hold the two costs.
+   */
+  front?: number[];
   /** Set when LPA* or D* Lite repaired a previous path: the steps are the ones of the repair. */
   replanning?: {
     /** Steps of the first search, on the problem before the changes. */
@@ -83,6 +88,11 @@ export class Trace {
     const g = this.goalNode;
     return g === undefined ? undefined : (this.cost(g) ?? undefined);
   }
+}
+
+/** Multiobjective search: the two costs of each route of the front, sorted by the first cost. */
+export function frontCosts(trace: Trace): [number, number][] {
+  return (trace.result.front ?? []).map((n) => [trace.cost(n) ?? 0, trace.estimate(n) ?? 0]);
 }
 
 /** Local search: the first board with the lowest score among the steps (what the generated solve() returns). */

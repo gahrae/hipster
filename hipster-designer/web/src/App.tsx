@@ -24,7 +24,7 @@ import { DEFAULT_LIMIT, type SavedState, autosave, exportJson, importFile, initi
 import { SearchRunner } from './runner.ts';
 import { makeFragment, readFragment } from './share.ts';
 import { toRuntimeSpec } from './spec.ts';
-import { ExpansionCounter, Trace, bestLocal } from './trace.ts';
+import { ExpansionCounter, Trace, bestLocal, frontCosts } from './trace.ts';
 
 const HISTORY_LIMIT = 200;
 
@@ -62,6 +62,7 @@ export function App() {
   const [run, setRun] = useState<RunState>();
   const [running, setRunning] = useState(false);
   const [position, setPosition] = useState(0);
+  const [frontIndex, setFrontIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(10);
   const [toast, setToast] = useState<string>();
@@ -354,7 +355,9 @@ export function App() {
     c.moveTo(position);
     const atEnd = position >= trace.length;
     if (atEnd && trace.goalNode !== undefined) {
-      return { counts: new Map(c.counts), path: trace.solutionPath!, solution: true };
+      const front = trace.result.front;
+      const path = front?.length ? trace.path(front[Math.min(frontIndex, front.length - 1)]) : trace.solutionPath!;
+      return { counts: new Map(c.counts), path, solution: true };
     }
     const node = position > 0 ? trace.nodeAt(position - 1) : undefined;
     return {
@@ -363,7 +366,10 @@ export function App() {
       path: node !== undefined ? trace.path(node) : [],
       solution: false,
     };
-  }, [run, position, stale]);
+  }, [run, position, stale, frontIndex]);
+
+  // A new run shows its first route of the front
+  useEffect(() => setFrontIndex(0), [run]);
 
   const compareStale = comparison !== undefined && (comparison.text !== text || textHasErrors);
 
@@ -389,6 +395,7 @@ export function App() {
     const r = run?.result;
     if (!r || !r.ok || stale || r.limitReached || !run?.trace) return undefined;
     if (model.queens) return { found: r.found, ...bestLocal(run.trace) };
+    if (model.objectives) return { found: r.found, front: frontCosts(run.trace), objectives: model.objectives };
     return { found: r.found, path: run.trace.solutionPath, cost: run.trace.solutionCost };
   }, [run, stale]);
 
@@ -447,8 +454,8 @@ export function App() {
             }}
             onDelete={deleteSelection}
             onKind={(kind) => {
-              if (kind === (model.queens ? 'queens' : model.puzzle ? 'puzzle' : model.grid ? 'grid' : 'graph')) return;
-              loadText(kind === 'grid' ? formatGrid(emptyGrid(20, 12)) : kind === 'puzzle' ? formatPuzzle(emptyPuzzle())
+              if (kind === (model.queens ? 'queens' : model.puzzle ? 'puzzle' : model.grid ? 'grid' : model.objectives ? 'multi' : 'graph')) return;
+              loadText(kind === 'multi' ? EXAMPLES.find((x) => x.id === 'tradeoffs')!.text : kind === 'grid' ? formatGrid(emptyGrid(20, 12)) : kind === 'puzzle' ? formatPuzzle(emptyPuzzle())
                 : kind === 'queens' ? formatQueens(emptyQueens()) : 'undirected\n');
               setRun(undefined);
               setTimeout(() => canvas.current?.fit(), 0);
@@ -489,6 +496,12 @@ export function App() {
               onLimit={(n) => setLimit(n || DEFAULT_LIMIT)}
               onRun={startRun}
               onReplan={replan}
+              frontIndex={frontIndex}
+              onFrontIndex={(i) => {
+                setFrontIndex(i);
+                // The route is drawn at the end of the replay
+                if (run?.trace) { setPlaying(false); setPosition(run.trace.length); }
+              }}
               onCancel={() => runner.current.cancel()}
               onPosition={(p) => { setPlaying(false); setPosition(p); }}
               onPlay={setPlaying}
@@ -644,7 +657,7 @@ export function App() {
             }}
             onConnect={(from, to) => {
               const m = cloneModel(model);
-              m.edges.push({ from, to, weight: 1 });
+              m.edges.push(m.objectives ? { from, to, weight: 1, weight2: 1 } : { from, to, weight: 1 });
               applyModel(m);
               setSelection({ kind: 'edge', index: m.edges.length - 1 });
             }}
@@ -787,6 +800,11 @@ function Help({ onClose, onResetLayout }: { onClose: () => void; onResetLayout: 
         <li>Click a square of the start board to move a queen. The seed fixes the random choices, so a run can be repeated (the generated Java code finds the same board).</li>
         <li>The chart shows the score at each step: click it to replay from there.</li>
       </ul>
+      <h3>Two costs (multiobjective)</h3>
+      <ul>
+        <li>Choose Problem: graph with two costs, or the "Fast or cheap" example. Each edge has two costs, such as time and toll.</li>
+        <li>Multiobjective LS finds the Pareto front: every route that no other route beats on both costs. Select a route in the chart or the table to show it on the graph.</li>
+      </ul>
       <h3>Text notation</h3>
       <pre>{`undirected            # or: directed
 A -- B 4              # edge with weight 4 (default 1)
@@ -796,7 +814,8 @@ start A
 goal C
 heuristic distance    # none, distance or table
 h A 5                 # heuristic value (table)
-pos A 120 40          # position on the canvas`}</pre>
+pos A 120 40          # position on the canvas
+objectives time toll  # two costs per edge: A -- B 7 1`}</pre>
       <pre>{`grid 8                # or: grid 4 (moves)
 heuristic distance    # or: none
 S...X....             # . free, X wall, 2-9 cost,

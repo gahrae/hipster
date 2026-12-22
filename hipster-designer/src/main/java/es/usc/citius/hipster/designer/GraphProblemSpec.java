@@ -46,11 +46,18 @@ final class GraphProblemSpec {
         final String from;
         final String to;
         final double weight;
+        /** Second cost, for multiobjective search ("objectives" line). */
+        final double weight2;
 
         Edge(String from, String to, double weight) {
+            this(from, to, weight, 0);
+        }
+
+        Edge(String from, String to, double weight, double weight2) {
             this.from = from;
             this.to = to;
             this.weight = weight;
+            this.weight2 = weight2;
         }
     }
 
@@ -66,6 +73,8 @@ final class GraphProblemSpec {
     int limit = 200000;
     /** Size of the sliding puzzle (3 for the 8-puzzle), or 0 for a graph. States are boards like "123/4_6/758". */
     int puzzle = 0;
+    /** Multiobjective search: the edges have two costs ("edge A B cost1 cost2"). */
+    boolean multiobjective;
     /** Number of queens of an N-Queens problem (searched with local search), or 0. */
     int queens = 0;
     /** Seed of the random numbers of the stochastic local searches and the random restarts. */
@@ -86,8 +95,15 @@ final class GraphProblemSpec {
                     expect(f, 2);
                     spec.directed = f[1].equals("directed");
                 } else if (key.equals("edge")) {
-                    expect(f, 4);
-                    spec.edges.add(new Edge(f[1], f[2], Double.parseDouble(f[3])));
+                    if (f.length == 5) {
+                        spec.edges.add(new Edge(f[1], f[2], Double.parseDouble(f[3]), Double.parseDouble(f[4])));
+                    } else {
+                        expect(f, 4);
+                        spec.edges.add(new Edge(f[1], f[2], Double.parseDouble(f[3])));
+                    }
+                } else if (key.equals("objectives")) {
+                    expect(f, 2);
+                    spec.multiobjective = f[1].equals("2");
                 } else if (key.equals("start")) {
                     expect(f, 2);
                     spec.start = f[1];

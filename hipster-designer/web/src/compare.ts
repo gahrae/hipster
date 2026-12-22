@@ -15,7 +15,7 @@ const DEFAULT_IDS = ['bfs', 'dijkstra', 'astar', 'gbfs', 'bidirectional', 'idast
 const DEFAULT_LOCAL_IDS = ['hillclimbing', 'enforcedhc', 'randomrestart', 'tabu', 'annealing'];
 
 export function defaultCompareIds(model: GraphModel, analysis: Analysis): string[] {
-  const ids = model.queens ? DEFAULT_LOCAL_IDS : DEFAULT_IDS;
+  const ids = model.objectives ? ['multiobjective'] : model.queens ? DEFAULT_LOCAL_IDS : DEFAULT_IDS;
   return ALGORITHMS.filter((a) => ids.includes(a.id) && availability(a, model, analysis).enabled).map((a) => a.id);
 }
 

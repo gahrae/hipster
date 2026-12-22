@@ -15,7 +15,7 @@ export interface AlgorithmDef {
   name: string;
   /** Hipster factory method. */
   factory: string;
-  group: 'Uninformed' | 'Shortest path' | 'Heuristic' | 'Low memory' | 'Anytime and incremental' | 'Local search';
+  group: 'Uninformed' | 'Shortest path' | 'Heuristic' | 'Low memory' | 'Anytime and incremental' | 'Local search' | 'Multiobjective';
   /** One-line description. */
   summary: string;
   /** Finds the cheapest path (with non-negative weights and, if it uses one, an admissible heuristic). */
@@ -32,6 +32,8 @@ export interface AlgorithmDef {
   pairHeuristic?: boolean;
   /** Local search: improves a solution (N-Queens) instead of finding a path. */
   local?: boolean;
+  /** Finds the Pareto front of a graph with two costs per edge. */
+  multi?: boolean;
   /** Uses the random numbers of the seed. */
   random?: boolean;
 }
@@ -184,6 +186,11 @@ export const ALGORITHMS: AlgorithmDef[] = [
       { name: 'alpha', label: 'Cooling factor', type: 'number', default: 0.95, min: 0.01, step: 0.01, help: 'The temperature is multiplied by it at each step (below 1).' },
       { name: 'minTemp', label: 'Final temperature', type: 'number', default: 0.001, min: 0.0001, step: 0.001, help: 'It stops when the temperature, starting at 1, gets below this.' },
     ],
+  },
+  {
+    id: 'multiobjective', name: 'Multiobjective LS', factory: 'createMultiobjectiveLS', group: 'Multiobjective', multi: true,
+    summary: 'Finds every path to the goal that no other path beats on both costs at once (the Pareto front).',
+    optimal: true, usesHeuristic: false, negativeWeights: false, params: [], run: 'exhaust', components: false,
   },
 ];
 

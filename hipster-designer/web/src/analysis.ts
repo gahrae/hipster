@@ -90,7 +90,9 @@ export function analyse(model: GraphModel): Analysis {
     }
   }
 
-  if (negativeWeights) {
+  if (model.objectives && model.edges.some((e) => e.weight < 0 || (e.weight2 ?? 0) < 0)) {
+    problems.push({ severity: 'error', message: 'Multiobjective search needs costs of 0 or more.' });
+  } else if (negativeWeights) {
     problems.push({
       severity: 'info',
       message: 'Some weights are negative: only Bellman-Ford finds the cheapest path. The algorithms that need non-negative weights are disabled.',
@@ -147,6 +149,11 @@ export interface Availability {
 export function availability(def: AlgorithmDef, model: GraphModel, analysis: Analysis): Availability {
   if (analysis.negativeWeights && !def.negativeWeights) {
     return { enabled: false, note: 'Needs weights of 0 or more.' };
+  }
+  if (model.objectives || def.multi) {
+    if (!model.objectives) return { enabled: false, note: 'Needs two costs per edge ("objectives")' };
+    if (!def.multi) return { enabled: false, note: 'Uses one cost: this graph has two' };
+    return { enabled: true };
   }
   if (model.queens || def.local) {
     if (!model.queens) return { enabled: false, note: 'Local search: for N-Queens' };

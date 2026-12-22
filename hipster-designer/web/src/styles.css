@@ -189,6 +189,18 @@ table.compare .muted { color: var(--muted); }
 .score-chart .score-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
 .score-chart .crosshair { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
 .score-chart .score-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
+.front h3 { font-size: 1rem; margin: 0.8rem 0 0.2rem; }
+.front-chart { margin: 0.4rem 0; }
+.front-chart svg { width: 100%; max-width: 26rem; height: auto; display: block; }
+.front-chart .axis { stroke: var(--muted); stroke-width: 1; }
+.front-chart .tick, .front-chart .point-label { fill: var(--muted); font-size: 11px; }
+.front-chart .point-label { fill: var(--text); }
+.front-chart .axis-title { fill: var(--muted); font-size: 11px; }
+.front-chart .front-line { fill: none; stroke: var(--border); stroke-width: 2; stroke-dasharray: 4 3; }
+.front-chart .front-point { cursor: pointer; }
+.front-chart .hit { fill: transparent; }
+.front-chart .dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
+.front-table td:last-child { white-space: normal; }
 pre.code { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 0.6rem; overflow: auto; max-height: 55vh; }
 
 .help {

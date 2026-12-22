@@ -372,3 +372,16 @@ test('opens a local search from the guide on N-Queens', async ({ page }) => {
   await expect(page.getByTestId('algorithm')).toHaveValue('tabu');
   await expect(page.getByTestId('queens-view')).toBeVisible();
 });
+
+test('finds the Pareto front of a graph with two costs', async ({ page }) => {
+  await page.getByTestId('examples').selectOption('tradeoffs');
+  await expect(page.getByTestId('algorithm')).toHaveValue('multiobjective');
+  await page.getByTestId('run').click();
+  await expect(page.getByTestId('result-summary')).toContainText('routes that no other route beats on both time and toll');
+  const rows = page.getByTestId('front-row');
+  expect(await rows.count()).toBeGreaterThan(1);
+  await rows.nth(1).click();
+  await expect(rows.nth(1)).toHaveClass(/current/);
+  await page.getByTestId('code-tab').click();
+  await expect(page.getByTestId('code')).toContainText('public final double toll;');
+});

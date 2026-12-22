@@ -19,7 +19,8 @@ export function toRuntimeSpec(model: GraphModel, def: AlgorithmDef, params: Para
     return lines.join('\n') + '\n';
   }
   const lines = [`graph ${model.directed ? 'directed' : 'undirected'}`];
-  for (const e of model.edges) lines.push(`edge ${e.from} ${e.to} ${e.weight}`);
+  if (model.objectives) lines.push('objectives 2');
+  for (const e of model.edges) lines.push(model.objectives ? `edge ${e.from} ${e.to} ${e.weight} ${e.weight2 ?? 1}` : `edge ${e.from} ${e.to} ${e.weight}`);
   lines.push(`start ${model.start}`, `goal ${model.goal}`);
   for (const [state, value] of Object.entries(heuristicValues(model))) lines.push(`h ${state} ${value}`);
   if (def.pairHeuristic && (model.pairScale || model.heuristic === 'distance')) {

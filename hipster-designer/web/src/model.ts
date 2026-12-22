@@ -15,6 +15,8 @@ export interface GraphEdge {
   from: string;
   to: string;
   weight: number;
+  /** Second cost, in a multiobjective graph. */
+  weight2?: number;
 }
 
 /**
@@ -41,6 +43,8 @@ export interface GraphModel {
   puzzle?: PuzzleModel;
   /** Set for N-Queens (local search): there are no nodes, edges or goal state. */
   queens?: QueensModel;
+  /** Names of the two costs of a multiobjective graph (each edge has weight and weight2). */
+  objectives?: [string, string];
   /** Factor of the straight-line distance between positions used by D* Lite, when it isn't computed from the edges. */
   pairScale?: number;
 }

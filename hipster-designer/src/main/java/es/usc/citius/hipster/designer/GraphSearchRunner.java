@@ -18,6 +18,7 @@ package es.usc.citius.hipster.designer;
 
 import es.usc.citius.hipster.algorithm.DStarLite;
 import es.usc.citius.hipster.algorithm.Hipster;
+import es.usc.citius.hipster.algorithm.MultiobjectiveLS;
 import es.usc.citius.hipster.graph.GraphBuilder;
 import es.usc.citius.hipster.graph.GraphSearchProblem;
 import es.usc.citius.hipster.graph.HipsterGraph;
@@ -231,6 +232,10 @@ final class GraphSearchRunner {
     }
 
     void search() {
+        if (spec.multiobjective) {
+            searchMultiobjective();
+            return;
+        }
         if (spec.queens > 0) {
             // Local search: the goal is a board without conflicts
             recorder = new SearchRecorder(null, spec.limit);
@@ -239,6 +244,29 @@ final class GraphSearchRunner {
         }
         recorder = new SearchRecorder(spec.goal, spec.limit);
         recorder.search(createIterator(), runsToTheEnd());
+    }
+
+    /** Multiobjective LS on a graph whose edges have two costs; the result is the Pareto front. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private void searchMultiobjective() {
+        if (!spec.algorithm.equals("multiobjective")) {
+            throw new IllegalArgumentException("Only Multiobjective LS can search a graph with two costs");
+        }
+        GraphBuilder<String, ParetoCost> builder = GraphBuilder.create();
+        for (GraphProblemSpec.Edge edge : spec.edges) {
+            builder.connect(edge.from).to(edge.to).withEdge(new ParetoCost(edge.weight, edge.weight2));
+        }
+        HipsterGraph<String, ParetoCost> graph = spec.directed ? builder.createDirectedGraph() : builder.createUndirectedGraph();
+        MultiobjectiveLS<ParetoCost, String, ParetoCost, WeightedNode<ParetoCost, String, ParetoCost>> ls =
+                Hipster.createMultiobjectiveLS(GraphSearchProblem.startingFrom(spec.start).in(graph)
+                        .useGenericCosts(ParetoCost.ALGEBRA).build());
+        MultiobjectiveLS.Iterator it = (MultiobjectiveLS.Iterator) ls.iterator();
+        recorder = new SearchRecorder(spec.goal, spec.limit);
+        recorder.search(it, true);
+        if (!recorder.isLimitReached()) {
+            java.util.Collection front = (java.util.Collection) it.getNonDominated().get(spec.goal);
+            recorder.setFront(front != null ? front : java.util.Collections.emptyList());
+        }
     }
 
     Node<?, String, ?> getGoalNode() {

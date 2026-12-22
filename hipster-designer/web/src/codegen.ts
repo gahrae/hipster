@@ -19,6 +19,10 @@ export interface ExpectedResult {
   /** Local search: the best board and its score (pairs of attacking queens). */
   board?: string;
   score?: number;
+  /** Multiobjective search: the two costs of each route of the Pareto front, sorted by the first. */
+  front?: [number, number][];
+  /** Names of the two costs (fields of the generated Cost class). */
+  objectives?: [string, string];
 }
 
 export interface GeneratedFile {
@@ -74,6 +78,7 @@ function describeParams(def: AlgorithmDef, params: ParamValues): string {
 export function generateMain(model: GraphModel, def: AlgorithmDef, params: ParamValues, options: CodeOptions): string {
   if (model.puzzle) return generatePuzzleMain(model.puzzle, def, params, options);
   if (model.queens) return generateQueensMain(model.queens, def, params, options);
+  if (model.objectives) return generateMultiMain(model, model.objectives, options);
   const { packageName, className } = options;
   const grid = model.grid;
   const heuristic = def.usesHeuristic && !def.pairHeuristic ? heuristicValues(model) : {};
@@ -333,6 +338,7 @@ const MOVES_JAVA = ['{1, 0}', '{0, 1}', '{-1, 0}', '{0, -1}', '{1, 1}', '{-1, 1}
 /** With puzzle, each step of the path must be a move of the puzzle instead of an edge of the graph. */
 export function generateTest(def: AlgorithmDef, options: CodeOptions, expected: ExpectedResult, puzzle = false): string {
   if (expected.board !== undefined) return generateQueensTest(def, options, expected);
+  if (expected.front !== undefined) return generateMultiTest(options, expected);
   const { packageName, className } = options;
   const node = puzzle ? PUZZLE_NODE : NODE;
   const o = [`package ${packageName};`, ''];
@@ -477,7 +483,9 @@ export function generateReadme(model: GraphModel, def: AlgorithmDef, options: Co
                                links: ProjectLinks = { designer: DESIGNER_URL }): string {
   const dir = options.packageName.replace(/\./g, '/');
   const grid = model.grid;
-  const what = model.queens
+  const what = model.objectives
+    ? `a graph whose edges have two costs (${model.objectives.join(' and ')})`
+    : model.queens
     ? `the ${model.queens.size}-queens problem (local search)`
     : model.puzzle
     ? `the ${model.puzzle.size * model.puzzle.size - 1}-puzzle`
@@ -934,4 +942,169 @@ function generateQueensTest(def: AlgorithmDef, options: CodeOptions, expected: E
     '}',
     '',
   ].join('\n');
+}
+
+/**
+ * Multiobjective search on a graph whose edges have two costs: the cost type adds them up
+ * separately and compares them by dominance, like ParetoCost.java in the designer runtime.
+ */
+function generateMultiMain(model: GraphModel, names: [string, string], options: CodeOptions): string {
+  const { packageName, className } = options;
+  const [a, b] = names;
+  const node = 'WeightedNode<Cost, String, Cost>';
+  const o: string[] = [];
+  o.push(`    public static final String START = ${str(model.start!)};`);
+  o.push(`    public static final String GOAL = ${str(model.goal!)};`);
+  o.push('');
+  o.push(`    /** The two costs of an edge or a path: ${a} and ${b}. */`);
+  o.push('    public static final class Cost implements Comparable<Cost> {');
+  o.push(`        public final double ${a};`);
+  o.push(`        public final double ${b};`);
+  o.push('');
+  o.push(`        public Cost(double ${a}, double ${b}) {`);
+  o.push(`            this.${a} = ${a};`);
+  o.push(`            this.${b} = ${b};`);
+  o.push('        }');
+  o.push('');
+  o.push('        /** No worse in both costs, and better in one. */');
+  o.push('        public boolean dominates(Cost o) {');
+  o.push(`            return ${a} <= o.${a} && ${b} <= o.${b} && (${a} < o.${a} || ${b} < o.${b});`);
+  o.push('        }');
+  o.push('');
+  o.push('        /** Multiobjective LS compares costs by dominance: less when this one dominates, 0 when neither does. */');
+  o.push('        @Override');
+  o.push('        public int compareTo(Cost o) {');
+  o.push('            if (dominates(o)) return -1;');
+  o.push('            if (o.dominates(this)) return 1;');
+  o.push('            return 0;');
+  o.push('        }');
+  o.push('');
+  o.push('        @Override');
+  o.push('        public boolean equals(Object o) {');
+  o.push(`            return o instanceof Cost && ((Cost) o).${a} == ${a} && ((Cost) o).${b} == ${b};`);
+  o.push('        }');
+  o.push('');
+  o.push('        @Override');
+  o.push('        public int hashCode() {');
+  o.push(`            return Double.hashCode(${a}) * 31 + Double.hashCode(${b});`);
+  o.push('        }');
+  o.push('');
+  o.push('        @Override');
+  o.push('        public String toString() {');
+  o.push(`            return "${a} " + ${a} + ", ${b} " + ${b};`);
+  o.push('        }');
+  o.push('    }');
+  o.push('');
+  o.push('    /** How costs add up along a path: each one separately, from (0, 0). */');
+  o.push('    public static final BinaryOperation<Cost> COSTS = new BinaryOperation<>(');
+  o.push(`            (x, y) -> new Cost(x.${a} + y.${a}, x.${b} + y.${b}),`);
+  o.push('            new Cost(0, 0), new Cost(Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY));');
+  o.push('');
+  o.push(`    /** The ${model.directed ? 'directed' : 'undirected'} graph: ${model.nodes.length} states and ${model.edges.length} edges, each with its ${a} and ${b}. */`);
+  o.push('    public static HipsterGraph<String, Cost> graph() {');
+  o.push('        return GraphBuilder.<String, Cost>create()');
+  for (const e of model.edges) {
+    o.push(`                .connect(${str(e.from)}).to(${str(e.to)}).withEdge(new Cost(${javaDouble(e.weight)}, ${javaDouble(e.weight2 ?? 1)}))`);
+  }
+  o.push(`                .create${model.directed ? 'Directed' : 'Undirected'}Graph();`);
+  o.push('    }');
+  o.push('');
+  o.push(`    public static SearchProblem<Cost, String, ${node}> problem() {`);
+  o.push('        return GraphSearchProblem.startingFrom(START).in(graph()).useGenericCosts(COSTS).build();');
+  o.push('    }');
+  o.push('');
+  o.push('    /**');
+  o.push(`     * The paths from START to GOAL that no other path beats on both ${a} and ${b} (the Pareto`);
+  o.push('     * front), found with Multiobjective LS. Empty if the goal can\'t be reached.');
+  o.push('     */');
+  o.push(`    public static Collection<${node}> solve() {`);
+  o.push('        return Hipster.createMultiobjectiveLS(problem()).search(GOAL).getGoalNodes();');
+  o.push('    }');
+  o.push('');
+  o.push(`    /** States of the path to a node, from the start. */`);
+  o.push(`    public static List<String> statePath(${node} node) {`);
+  o.push('        List<String> states = new ArrayList<>();');
+  o.push(`        for (${node} n : node.path()) {`);
+  o.push('            states.add(n.state());');
+  o.push('        }');
+  o.push('        return states;');
+  o.push('    }');
+  o.push('');
+  o.push('    public static void main(String[] args) {');
+  o.push(`        for (${node} goal : solve()) {`);
+  o.push('            System.out.println(statePath(goal) + ": " + goal.getCost());');
+  o.push('        }');
+  o.push('    }');
+  const header = [
+    `package ${packageName};`,
+    '',
+    'import es.usc.citius.hipster.algorithm.Hipster;',
+    'import es.usc.citius.hipster.graph.GraphBuilder;',
+    'import es.usc.citius.hipster.graph.GraphSearchProblem;',
+    'import es.usc.citius.hipster.graph.HipsterGraph;',
+    'import es.usc.citius.hipster.model.function.impl.BinaryOperation;',
+    'import es.usc.citius.hipster.model.impl.WeightedNode;',
+    'import es.usc.citius.hipster.model.problem.SearchProblem;',
+    '',
+    'import java.util.ArrayList;',
+    'import java.util.Collection;',
+    'import java.util.List;',
+    '',
+    '/**',
+    ` * Multiobjective LS from ${model.start} to ${model.goal} in a ${model.directed ? 'directed' : 'undirected'} graph with two costs: ${a} and ${b}.`,
+    ' * Generated by the Hipster problem designer.',
+    ' */',
+    `public class ${className} {`,
+    '',
+  ];
+  return [...header, ...o, '}', ''].join('\n');
+}
+
+function generateMultiTest(options: CodeOptions, expected: ExpectedResult): string {
+  const { packageName, className } = options;
+  const front = expected.front ?? [];
+  const node = `WeightedNode<${className}.Cost, String, ${className}.Cost>`;
+  return [
+    `package ${packageName};`,
+    '',
+    'import es.usc.citius.hipster.model.impl.WeightedNode;',
+    'import org.junit.jupiter.api.Test;',
+    '',
+    'import java.util.ArrayList;',
+    'import java.util.Comparator;',
+    'import java.util.List;',
+    '',
+    'import static org.junit.jupiter.api.Assertions.assertEquals;',
+    '',
+    '/**',
+    ` * Checks the Pareto front seen in the Hipster problem designer: ${front.length} ${front.length === 1 ? 'route' : 'routes'}.`,
+    ' */',
+    `class ${className}Test {`,
+    '',
+    '    /** The two costs of each route, sorted by the first cost, then the second. */',
+    '    private static final double[][] FRONT = {',
+    ...front.map(([x, y], i) => `            {${javaDouble(x)}, ${javaDouble(y)}}${i < front.length - 1 ? ',' : ''}`),
+    '    };',
+    '',
+    '    @Test',
+    '    void findsTheSameRoutes() {',
+    `        List<double[]> found = new ArrayList<>();`,
+    `        for (${node} goal : ${className}.solve()) {`,
+    `            ${className}.Cost c = goal.getCost();`,
+    `            found.add(new double[]{c.${expectedNames(expected)[0]}, c.${expectedNames(expected)[1]}});`,
+    '        }',
+    '        found.sort(Comparator.<double[]>comparingDouble(c -> c[0]).thenComparingDouble(c -> c[1]));',
+    '        assertEquals(FRONT.length, found.size(), "Number of routes");',
+    '        for (int i = 0; i < FRONT.length; i++) {',
+    '            assertEquals(FRONT[i][0], found.get(i)[0], 1e-6);',
+    '            assertEquals(FRONT[i][1], found.get(i)[1], 1e-6);',
+    '        }',
+    '    }',
+    '}',
+    '',
+  ].join('\n');
+}
+
+function expectedNames(expected: ExpectedResult): [string, string] {
+  return expected.objectives ?? ['first', 'second'];
 }

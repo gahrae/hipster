@@ -44,7 +44,7 @@ describe('parseNotation', () => {
       [4, 'Put spaces around the edge operator, as in "A -- B 4"'],
       [5, 'This graph is undirected: use -- for its edges (or write "directed" at the top)'],
       [6, "Unknown edge operator '~': use -- (undirected) or -> (directed)"],
-      [7, 'An edge is written "A -- B 4": two nodes and an optional weight'],
+      [7, 'Two costs need an "objectives" line naming them, like "objectives time toll"'],
       [8, "Invalid name 'a-b': use letters, digits, '_' and '.'"],
     ]);
   });

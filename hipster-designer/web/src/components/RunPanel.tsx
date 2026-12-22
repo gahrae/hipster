@@ -3,6 +3,7 @@ import { type Analysis, availability } from '../analysis.ts';
 import type { GraphModel } from '../model.ts';
 import { guideLink } from '../guide.ts';
 import { formatNumber } from '../notation.ts';
+import { FrontPanel } from './FrontPanel.tsx';
 import { type RunResult, type Trace, bestLocal } from '../trace.ts';
 
 export interface RunState {
@@ -35,9 +36,19 @@ interface Props {
   onPosition: (p: number) => void;
   onPlay: (playing: boolean) => void;
   onSpeed: (s: number) => void;
+  /** Multiobjective: the route of the front shown on the graph. */
+  frontIndex: number;
+  onFrontIndex: (i: number) => void;
 }
 
-const GROUPS = ['Uninformed', 'Shortest path', 'Heuristic', 'Low memory', 'Anytime and incremental', 'Local search'] as const;
+const GROUPS = ['Uninformed', 'Shortest path', 'Heuristic', 'Low memory', 'Anytime and incremental', 'Local search', 'Multiobjective'] as const;
+
+/** The algorithms of the problem's family: local search for N-Queens, multiobjective for two costs, the others for paths. */
+function groupFits(group: string, model: GraphModel): boolean {
+  if (model.queens) return group === 'Local search';
+  if (model.objectives) return group === 'Multiobjective';
+  return group !== 'Local search' && group !== 'Multiobjective';
+}
 export const SPEEDS = [1, 2, 5, 10, 25, 100, 500];
 
 function fmt(v: number | null | undefined): string {
@@ -62,7 +73,7 @@ export function RunPanel(p: Props) {
           value={def.id}
           onChange={(e) => p.onAlgorithm((e.target as HTMLSelectElement).value)}
         >
-          {GROUPS.filter((g) => (g === 'Local search') === (p.model.queens !== undefined)).map((g) => (
+          {GROUPS.filter((g) => groupFits(g, p.model)).map((g) => (
             <optgroup label={g}>
               {ALGORITHMS.filter((a) => a.group === g).map((a) => {
                 const av = availability(a, p.model, p.analysis);
@@ -145,7 +156,13 @@ export function RunPanel(p: Props) {
           {result.ok && trace && (
             <>
               <p data-testid="result-summary" class={result.found ? 'found' : 'not-found'}>
-                {p.model.queens
+                {p.model.objectives
+                  ? (result.found
+                    ? <>Found <strong>{result.front?.length ?? 0}</strong> {result.front?.length === 1 ? 'route' : 'routes'} that no other route beats on both {p.model.objectives.join(' and ')}.</>
+                    : result.limitReached
+                      ? <>Stopped at the step limit ({result.iterations} steps) before the search ended.</>
+                      : <>No path to the goal.</>)
+                  : p.model.queens
                   ? (result.found
                     ? <>Solved: no queens attack each other, after <strong>{result.iterations}</strong> steps.</>
                     : <>{result.limitReached ? 'Stopped at the step limit' : 'Stopped'} without a solution: the best board has <strong>{bestLocal(trace)?.score ?? '-'}</strong> attacking pairs.</>)
@@ -163,7 +180,10 @@ export function RunPanel(p: Props) {
                   The replay shows the steps of the repair.
                 </p>
               )}
-              {trace.solutionPath && !p.model.queens && (
+              {p.model.objectives && result.found && (
+                <FrontPanel trace={trace} names={p.model.objectives} selected={p.frontIndex} onSelect={p.onFrontIndex} />
+              )}
+              {trace.solutionPath && !p.model.queens && !p.model.objectives && (
                 <p class="path" data-testid="result-path">
                   {p.model.puzzle ? 'The boards of the solution are shown under the puzzle.' : trace.solutionPath.join(' → ')}
                 </p>
@@ -199,6 +219,8 @@ function canReplan(p: Props): boolean {
 
 function Playback(p: Props & { trace: Trace }) {
   const { trace, position } = p;
+  // Multiobjective: the two costs of each path instead of g and h
+  const names = p.model.objectives;
   const n = trace.length;
   const node = position > 0 ? trace.nodeAt(position - 1) : undefined;
   const first = Math.max(0, position - 30);
@@ -243,16 +265,18 @@ function Playback(p: Props & { trace: Trace }) {
       />
       <p class="step-info" data-testid="step-info">
         Step {position} of {n}
-        {node !== undefined && <>: {trace.state(node)} (g {fmt(trace.cost(node))}, h {fmt(trace.estimate(node))})</>}
+        {node !== undefined && (names
+          ? <>: {trace.state(node)} ({names[0]} {fmt(trace.cost(node))}, {names[1]} {fmt(trace.estimate(node))})</>
+          : <>: {trace.state(node)} (g {fmt(trace.cost(node))}, h {fmt(trace.estimate(node))})</>)}
       </p>
       <table class="steps">
-        <thead><tr><th>#</th><th>State</th><th>g</th><th>h</th><th>f</th></tr></thead>
+        <thead><tr><th>#</th><th>State</th><th>{names ? names[0] : 'g'}</th><th>{names ? names[1] : 'h'}</th>{!names && <th>f</th>}</tr></thead>
         <tbody>
           {rows.map((i) => {
             const nd = trace.nodeAt(i);
             return (
               <tr class={i === position - 1 ? 'current' : ''} onClick={() => p.onPosition(i + 1)}>
-                <td>{i + 1}</td><td>{trace.state(nd)}</td><td>{fmt(trace.cost(nd))}</td><td>{fmt(trace.estimate(nd))}</td><td>{fmt(f(nd))}</td>
+                <td>{i + 1}</td><td>{trace.state(nd)}</td><td>{fmt(trace.cost(nd))}</td><td>{fmt(trace.estimate(nd))}</td>{!names && <td>{fmt(f(nd))}</td>}
               </tr>
             );
           })}
