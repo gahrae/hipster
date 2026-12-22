@@ -174,6 +174,25 @@ function draw(ctx: CanvasRenderingContext2D, grid: GridModel, { size, ox, oy }: 
     });
     ctx.stroke();
   }
+  if (overlay?.paths) {
+    const n = overlay.paths.length;
+    ctx.lineWidth = Math.max(1.5, size * 0.16);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    overlay.paths.forEach(({ path, color }, k) => {
+      // Side by side, so paths that share cells stay visible
+      const offset = n > 1 ? (k - (n - 1) / 2) * Math.min(size * 0.5 / n, size * 0.15) : 0;
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      path.forEach((state, i) => {
+        const [x, y] = cellOf(state);
+        const px = ox + (x + 0.5) * size + offset;
+        const py = oy + (y + 0.5) * size + offset;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+    });
+  }
   if (overlay?.current) {
     const [x, y] = cellOf(overlay.current);
     ctx.strokeStyle = '#c53030';

@@ -14,6 +14,9 @@ code and a JUnit test. It is published at https://gahrae.github.io/hipster/desig
   (for example Dijkstra with negative weights) are disabled, with the reason.
 - **Run**: the search runs in a Web Worker with a step limit and a Cancel button. The result can be replayed
   step by step: states returned by the algorithm, the path of the current state, and the solution.
+- **Compare**: run several algorithms on the same problem and compare the cost, the length of the path, the states
+  explored and the time; click a row to see what that algorithm explored, draw every path on a grid, or replay one
+  step by step.
 - **Code**: a Java class with the problem and the algorithm (for a grid: the map, and the graph built from it
   in a loop), and, after a run, a JUnit 5 test that checks that the path is valid and, for optimal algorithms,
   has the cost found in the page. The Maven project download also has a README with how to run it and a link

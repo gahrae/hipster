@@ -12,6 +12,8 @@ export interface Overlay {
   /** Path of the current node (or the solution at the end). */
   path: string[];
   solution: boolean;
+  /** Several paths drawn together, each in its colour (grids only). */
+  paths?: { path: string[]; color: string }[];
 }
 
 interface Props {

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { algorithmById, type ParamValues } from './algorithms.ts';
-import { analyse } from './analysis.ts';
+import { ALGORITHMS, algorithmById, type ParamValues } from './algorithms.ts';
+import { analyse, availability } from './analysis.ts';
 import type { ExpectedResult } from './codegen.ts';
 import { CodePanel } from './components/CodePanel.tsx';
+import { type CompareProgress, ComparePanel } from './components/ComparePanel.tsx';
+import { type Comparison, PATH_COLORS, defaultCompareIds } from './compare.ts';
 import { type CanvasApi, GraphCanvas, type Overlay, type Selection } from './components/GraphCanvas.tsx';
 import { ProblemPanel } from './components/ProblemPanel.tsx';
 import { SidePanel } from './components/SidePanel.tsx';
@@ -41,7 +43,13 @@ export function App() {
   const [connectMode, setConnectMode] = useState(false);
   const [gridTool, setGridTool] = useState<GridTool>(0);
   const [costBrush, setCostBrush] = useState(3);
-  const [tab, setTab] = useState<'run' | 'code'>('run');
+  const [tab, setTab] = useState<'run' | 'compare' | 'code'>('run');
+  const [compareIds, setCompareIds] = useState<string[]>();
+  const [comparison, setComparison] = useState<Comparison>();
+  const [compareProgress, setCompareProgress] = useState<CompareProgress>();
+  const [compareSelected, setCompareSelected] = useState<string>();
+  const [allPaths, setAllPaths] = useState(false);
+  const compareCancelled = useRef(false);
   const [run, setRun] = useState<RunState>();
   const [running, setRunning] = useState(false);
   const [position, setPosition] = useState(0);
@@ -206,7 +214,7 @@ export function App() {
         redo();
       } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
-        startRun();
+        if (tab === 'compare') startCompare(); else startRun();
       } else if (e.key === 'Escape') {
         setConnectMode(false);
         setHelp(false);
@@ -217,7 +225,7 @@ export function App() {
   });
 
   const startRun = async () => {
-    if (running) return;
+    if (running || compareProgress) return;
     // Run what is on the screen, even if the text was typed a moment ago
     const current = flushText();
     if (!current.valid || analyse(current.model).blocking) return;
@@ -235,6 +243,45 @@ export function App() {
     counter.current = trace ? new ExpansionCounter(trace) : undefined;
     setRun({ spec, result, trace, algorithm: algorithm.id });
     setPosition(trace ? trace.length : 0);
+  };
+
+  /** Runs the chosen algorithms one after the other on the problem shown. */
+  const startCompare = async () => {
+    if (running || compareProgress) return;
+    const current = flushText();
+    const currentAnalysis = analyse(current.model);
+    if (!current.valid || currentAnalysis.blocking) return;
+    const ids = ALGORITHMS.filter((a) => (compareIds ?? defaultCompareIds(current.model, currentAnalysis)).includes(a.id)
+      && availability(a, current.model, currentAnalysis).enabled);
+    const problemText = text;
+    compareCancelled.current = false;
+    setPlaying(false);
+    setCompareSelected(undefined);
+    const rows: Comparison['rows'] = [];
+    setComparison({ text: problemText, rows });
+    for (let i = 0; i < ids.length; i++) {
+      const def = ids[i];
+      setCompareProgress({ index: i + 1, total: ids.length, name: def.name });
+      const spec = toRuntimeSpec(current.model, def, allParams[def.id] ?? {}, limit);
+      const result = await runner.current.run(spec);
+      if (!result || compareCancelled.current) break;
+      rows.push({ spec, result, trace: result.ok ? new Trace(result) : undefined, algorithm: def.id });
+      setComparison({ text: problemText, rows: rows.slice() });
+      if (rows.length === 1) setCompareSelected(def.id);
+    }
+    setCompareProgress(undefined);
+    if (compareCancelled.current) notify('Comparison cancelled');
+  };
+
+  const replayCompared = (id: string) => {
+    const row = comparison?.rows.find((r) => r.algorithm === id);
+    if (!row?.trace) return;
+    counter.current = new ExpansionCounter(row.trace);
+    setAlgorithmId(id);
+    setRun(row);
+    setPosition(row.trace.length);
+    setPlaying(false);
+    setTab('run');
   };
 
   // Playback
@@ -270,6 +317,26 @@ export function App() {
       solution: false,
     };
   }, [run, position, stale]);
+
+  const compareStale = comparison !== undefined && (comparison.text !== text || textHasErrors);
+
+  // In the Compare tab, the canvas shows the selected algorithm's search, or every path on a grid
+  const compareOverlay: Overlay | undefined = useMemo(() => {
+    if (tab !== 'compare' || !comparison || compareStale) return undefined;
+    if (allPaths && model.grid) {
+      const paths = comparison.rows
+        .map((r, i) => ({ path: r.trace?.solutionPath ?? [], color: PATH_COLORS[i % PATH_COLORS.length] }))
+        .filter((p) => p.path.length > 0);
+      return { counts: new Map(), path: [], solution: true, paths };
+    }
+    const row = comparison.rows.find((r) => r.algorithm === compareSelected);
+    if (!row?.trace) return undefined;
+    const c = new ExpansionCounter(row.trace);
+    c.moveTo(row.trace.length);
+    const path = row.trace.solutionPath;
+    return { counts: c.counts, path: path ?? [], solution: path !== undefined };
+  }, [tab, comparison, compareStale, compareSelected, allPaths, model]);
+  const shownOverlay = tab === 'compare' ? compareOverlay : overlay;
 
   const expected: ExpectedResult | undefined = useMemo(() => {
     const r = run?.result;
@@ -349,6 +416,7 @@ export function App() {
     <>
           <div class="tabs" role="tablist">
             <button type="button" role="tab" aria-selected={tab === 'run'} class={tab === 'run' ? 'active' : ''} onClick={() => setTab('run')}>Run</button>
+            <button type="button" role="tab" aria-selected={tab === 'compare'} class={tab === 'compare' ? 'active' : ''} onClick={() => setTab('compare')} data-testid="compare-tab">Compare</button>
             <button type="button" role="tab" aria-selected={tab === 'code'} class={tab === 'code' ? 'active' : ''} onClick={() => setTab('code')} data-testid="code-tab">Java code</button>
           </div>
           {tab === 'run' ? (
@@ -373,6 +441,28 @@ export function App() {
               onPosition={(p) => { setPlaying(false); setPosition(p); }}
               onPlay={setPlaying}
               onSpeed={setSpeed}
+            />
+          ) : tab === 'compare' ? (
+            <ComparePanel
+              model={model}
+              analysis={analysis}
+              textHasErrors={textHasErrors}
+              busy={running || compareProgress !== undefined}
+              ids={compareIds ?? defaultCompareIds(model, analysis)}
+              comparison={comparison}
+              stale={compareStale}
+              progress={compareProgress}
+              selected={compareSelected}
+              allPaths={allPaths}
+              onIds={setCompareIds}
+              onRun={startCompare}
+              onCancel={() => {
+                compareCancelled.current = true;
+                runner.current.cancel();
+              }}
+              onSelect={setCompareSelected}
+              onReplay={replayCompared}
+              onAllPaths={setAllPaths}
             />
           ) : (
             <CodePanel
@@ -422,7 +512,7 @@ export function App() {
                 <button type="button" onClick={() => applyGrid(randomMaze(model.grid!))}>Random maze</button>
                 <button type="button" onClick={() => applyGrid({ ...model.grid!, cells: model.grid!.cells.map(() => 1) })}>Clear</button>
               </div>
-              <GridCanvas grid={model.grid} tool={gridTool} overlay={overlay} onChange={applyGrid} />
+              <GridCanvas grid={model.grid} tool={gridTool} overlay={shownOverlay} onChange={applyGrid} />
             </>
           ) : (
           <>
@@ -466,7 +556,7 @@ export function App() {
             model={model}
             heuristic={analysis.heuristic}
             selection={selection}
-            overlay={overlay}
+            overlay={shownOverlay}
             warnings={warnings}
             connectMode={connectMode}
             onSelect={setSelection}
@@ -592,6 +682,7 @@ function Help({ onClose, onResetLayout }: { onClose: () => void; onResetLayout: 
         <li>Draw a graph on the canvas or type it as text. Both stay in sync.</li>
         <li>Choose the start and the goal: select a state and click Start or Goal.</li>
         <li>Choose an algorithm and click Run (Ctrl+Enter). Replay the search step by step.</li>
+        <li>Or open Compare to run several algorithms on the same problem and see which one explores less.</li>
         <li>Open "Java code" to copy the code, or download a Maven project with a JUnit test that checks the result.</li>
       </ol>
       <h3>Canvas</h3>

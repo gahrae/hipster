@@ -131,6 +131,23 @@ table.steps th, table.steps td { text-align: left; padding: 0.15rem 0.3rem; bord
 table.steps tr { cursor: pointer; }
 table.steps tr.current { background: var(--accent); color: var(--accent-text); }
 
+.compare-list { border: 1px solid var(--border); border-radius: 6px; padding: 0.3rem 0.6rem 0.4rem; margin: 0.5rem 0; }
+.compare-list legend { font-weight: 600; padding: 0 0.3rem; }
+.compare-group { display: flex; flex-wrap: wrap; gap: 0.15rem 0.8rem; margin: 0.25rem 0; }
+.compare-group-name { flex-basis: 100%; color: var(--muted); font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.04em; }
+.compare-group label { display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; }
+.table-wrap { overflow-x: auto; }
+table.compare tr.selected button { color: var(--text); }
+table.compare td:not(:first-child) { white-space: nowrap; }
+table.compare { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+table.compare th, table.compare td { text-align: left; padding: 0.25rem 0.3rem; border-bottom: 1px solid var(--border); }
+table.compare tbody tr { cursor: pointer; }
+table.compare tr.selected { background: var(--accent); color: var(--accent-text); }
+table.compare td.best { font-weight: 700; color: var(--ok); }
+table.compare tr.selected td.best, table.compare tr.selected .muted { color: inherit; }
+table.compare td.worse small { color: var(--warning); }
+table.compare .muted { color: var(--muted); }
+.swatch { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 2px; margin-right: 0.35rem; vertical-align: -1px; }
 pre.code { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 0.6rem; overflow: auto; max-height: 55vh; }
 
 .help {

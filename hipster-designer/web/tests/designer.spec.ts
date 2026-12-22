@@ -257,3 +257,30 @@ test('moves, resizes and hides the side panels', async ({ page }) => {
   await page.getByTestId('run').click();
   await expect(page.getByTestId('result-summary')).toContainText('Path found: cost 418');
 });
+
+test('compares algorithms on the same problem', async ({ page }) => {
+  await page.getByTestId('compare-tab').click();
+  await page.getByTestId('compare-run').click();
+  const table = page.getByTestId('compare-table');
+  await expect(table.locator('tbody tr')).toHaveCount(6);
+  await expect(page.getByTestId('compare-run')).toHaveText(/^Compare 6 algorithms$/);
+  await expect(table.locator('tr[data-algorithm="astar"] td').nth(1)).toHaveText('418');
+  await expect(table.locator('tr[data-algorithm="astar"] td.best')).toHaveCount(1);
+  await expect(table.locator('tr[data-algorithm="bfs"] td').nth(1)).toHaveText('450 +8%');
+  // A* explores less than Dijkstra
+  const steps = async (id: string) => Number(await table.locator(`tr[data-algorithm="${id}"] td`).nth(3).textContent());
+  expect(await steps('astar')).toBeLessThan(await steps('dijkstra'));
+
+  // Replay one of them step by step
+  await page.getByRole('button', { name: 'Replay A*' }).click();
+  await expect(page.getByTestId('algorithm')).toHaveValue('astar');
+  await expect(page.getByTestId('step-info')).toHaveText('Step 6 of 6: Bucharest (g 418, h 0)');
+});
+
+test('draws the paths of several algorithms on a grid', async ({ page }) => {
+  await page.getByTestId('examples').selectOption('terrain');
+  await page.getByTestId('compare-tab').click();
+  await page.getByTestId('compare-run').click();
+  await expect(page.getByTestId('compare-table').locator('tbody tr')).toHaveCount(6);
+  await page.getByLabel('Draw every path on the grid').check();
+  await expect(page.locator('.swatch')).toHaveCount(6);});
