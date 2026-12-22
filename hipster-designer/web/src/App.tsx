@@ -8,6 +8,8 @@ import { ProblemPanel } from './components/ProblemPanel.tsx';
 import { RunPanel, type RunState } from './components/RunPanel.tsx';
 import { TextEditor } from './components/TextEditor.tsx';
 import { EXAMPLES } from './examples.ts';
+import { GridCanvas, type GridTool } from './components/GridCanvas.tsx';
+import { type GridModel, emptyGrid, formatGrid, gridToGraph, randomMaze } from './grid.ts';
 import { type GraphModel, cloneModel, findNode, nextNodeName, placeNodes, removeNode, renameNode } from './model.ts';
 import { type Diagnostic, formatNotation, parseNotation } from './notation.ts';
 import { DEFAULT_LIMIT, type SavedState, autosave, exportJson, importFile, initialState } from './persistence.ts';
@@ -35,6 +37,8 @@ export function App() {
   const [options, setOptions] = useState(initial.options);
   const [selection, setSelection] = useState<Selection>();
   const [connectMode, setConnectMode] = useState(false);
+  const [gridTool, setGridTool] = useState<GridTool>(0);
+  const [costBrush, setCostBrush] = useState(3);
   const [tab, setTab] = useState<'run' | 'code'>('run');
   const [run, setRun] = useState<RunState>();
   const [running, setRunning] = useState(false);
@@ -115,6 +119,8 @@ export function App() {
     commit(t);
     return { model: r.model ?? model, valid: r.model !== undefined };
   };
+
+  const applyGrid = (g: GridModel) => applyModel(gridToGraph(g));
 
   const onTextChange = (newText: string) => {
     setText(newText);
@@ -309,6 +315,8 @@ export function App() {
             const value = (e.target as HTMLSelectElement).value;
             if (value === 'new') {
               loadText('undirected\n');
+            } else if (value === 'new-grid') {
+              loadText(formatGrid(emptyGrid(20, 12)));
             } else {
               const ex = EXAMPLES.find((x) => x.id === value);
               if (ex) {
@@ -323,6 +331,7 @@ export function App() {
         >
           <option value="">Examples…</option>
           <option value="new">New empty graph</option>
+          <option value="new-grid">New empty grid</option>
           {EXAMPLES.map((x) => <option value={x.id} title={x.description}>{x.name}</option>)}
         </select>
         <button type="button" onClick={undo} title="Undo (Ctrl+Z)">Undo</button>
@@ -361,6 +370,13 @@ export function App() {
               setSelection({ kind: 'node', name: to });
             }}
             onDelete={deleteSelection}
+            onKind={(kind) => {
+              if (kind === (model.grid ? 'grid' : 'graph')) return;
+              loadText(kind === 'grid' ? formatGrid(emptyGrid(20, 12)) : 'undirected\n');
+              setRun(undefined);
+              setTimeout(() => canvas.current?.fit(), 0);
+            }}
+            onGrid={applyGrid}
           />
           <h2>Text</h2>
           {textHasErrors && <p class="error small">The text has errors; the canvas shows the last valid graph.</p>}
@@ -368,6 +384,41 @@ export function App() {
         </aside>
 
         <section class="center">
+          {model.grid ? (
+            <>
+              <div class="toolbar" role="toolbar" aria-label="Grid tools">
+                {([[0, 'Wall'], [1, 'Erase'], ['start', 'Start'], ['goal', 'Goal']] as const).map(([t, label]) => (
+                  <button type="button" class={gridTool === t ? 'active' : ''} aria-pressed={gridTool === t} onClick={() => setGridTool(t)}>
+                    {label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  class={typeof gridTool === 'number' && gridTool > 1 ? 'active' : ''}
+                  aria-pressed={typeof gridTool === 'number' && gridTool > 1}
+                  onClick={() => setGridTool(costBrush)}
+                >
+                  Cost
+                </button>
+                <select
+                  aria-label="Cost to paint"
+                  value={costBrush}
+                  onChange={(e) => {
+                    const c = Number((e.target as HTMLSelectElement).value);
+                    setCostBrush(c);
+                    setGridTool(c);
+                  }}
+                >
+                  {[2, 3, 4, 5, 6, 7, 8, 9].map((c) => <option value={c}>{c}</option>)}
+                </select>
+                <span class="separator" />
+                <button type="button" onClick={() => applyGrid(randomMaze(model.grid!))}>Random maze</button>
+                <button type="button" onClick={() => applyGrid({ ...model.grid!, cells: model.grid!.cells.map(() => 1) })}>Clear</button>
+              </div>
+              <GridCanvas grid={model.grid} tool={gridTool} overlay={overlay} onChange={applyGrid} />
+            </>
+          ) : (
+          <>
           <div class="toolbar">
             <button type="button" class={connectMode ? 'active' : ''} onClick={() => setConnectMode(!connectMode)} title="Click a state, then another one, to connect them">
               {connectMode ? 'Connecting: click two states' : 'Connect'}
@@ -439,6 +490,8 @@ export function App() {
             }}
             onDelete={deleteSelection}
           />
+          </>
+          )}
         </section>
 
         <aside class="right">
@@ -505,6 +558,12 @@ function Help({ onClose }: { onClose: () => void }) {
         <li>Drag states to move them. Delete or Backspace removes the selection.</li>
         <li>Ctrl+Z and Ctrl+Shift+Z: undo and redo.</li>
       </ul>
+      <h3>Grids</h3>
+      <ul>
+        <li>Choose Problem: grid (or New empty grid in Examples). Each free cell is a state.</li>
+        <li>Pick a tool and click or drag: Wall, Erase, Cost (2 to 9: the cost of entering the cell), Start, Goal. The right button erases.</li>
+        <li>4 moves, or 8 with diagonals (×1.41, no cutting corners of walls). The distance heuristic is the Manhattan or octile distance times the lowest cell cost.</li>
+      </ul>
       <h3>Text notation</h3>
       <pre>{`undirected            # or: directed
 A -- B 4              # edge with weight 4 (default 1)
@@ -515,13 +574,17 @@ goal C
 heuristic distance    # none, distance or table
 h A 5                 # heuristic value (table)
 pos A 120 40          # position on the canvas`}</pre>
+      <pre>{`grid 8                # or: grid 4 (moves)
+heuristic distance    # or: none
+S...X....             # . free, X wall, 2-9 cost,
+..2.X..G.             # S start, G goal`}</pre>
       <p>
         Editing on the canvas rewrites the text (comments are lost). The straight-line heuristic is the distance
         between positions, scaled down so it never overestimates the cost of an edge.
       </p>
       <p>
-        Searches run in the browser with Hipster's own code, compiled to JavaScript with TeaVM, so they find the
-        same paths as the generated Java code. Nothing is sent to a server; the problem is saved in this browser.
+        Searches run in the browser with Hipster's own code, compiled to JavaScript with TeaVM, so they behave like
+        the generated Java code. When states tie, the JVM's priority queue can pick another path of the same cost. Nothing is sent to a server; the problem is saved in this browser.
       </p>
     </div>
   );

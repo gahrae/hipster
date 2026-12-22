@@ -8,8 +8,8 @@ export function toRuntimeSpec(model: GraphModel, def: AlgorithmDef, params: Para
   for (const e of model.edges) lines.push(`edge ${e.from} ${e.to} ${e.weight}`);
   lines.push(`start ${model.start}`, `goal ${model.goal}`);
   for (const [state, value] of Object.entries(heuristicValues(model))) lines.push(`h ${state} ${value}`);
-  if (def.pairHeuristic && model.heuristic === 'distance') {
-    const scale = distanceScale(model);
+  if (def.pairHeuristic && (model.pairScale || model.heuristic === 'distance')) {
+    const scale = model.pairScale ?? distanceScale(model);
     if (scale > 0) {
       lines.push(`hscale ${scale}`);
       for (const n of model.nodes) if (n.x !== undefined && n.y !== undefined) lines.push(`pos ${n.name} ${n.x} ${n.y}`);

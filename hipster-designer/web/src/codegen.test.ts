@@ -46,10 +46,14 @@ describe('generateMain', () => {
 });
 
 describe('generateTest', () => {
-  it('checks the path and the cost', () => {
+  it('checks the path and, for optimal algorithms, the cost', () => {
     const test = generateTest(algorithmById('astar')!, options, { found: true, path: ['A', 'B', 'C'], cost: 4.5 });
-    expect(test).toContain('assertEquals(Arrays.asList("A", "B", "C"),');
+    expect(test).toContain(' * The designer found the path A, B, C (cost 4.5).');
+    expect(test).toContain('assertTrue(connected(graph, path.get(i - 1), path.get(i))');
     expect(test).toContain('assertEquals(4.5d, goal.getCost(), 1e-6);');
+    const greedy = generateTest(algorithmById('gbfs')!, options, { found: true, path: ['A', 'C'], cost: 9 });
+    expect(greedy).toContain('void findsAPath()');
+    expect(greedy).not.toContain('assertEquals');
   });
 
   it('checks that there is no path', () => {

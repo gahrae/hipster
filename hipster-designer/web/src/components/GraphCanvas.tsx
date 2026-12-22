@@ -27,7 +27,7 @@ interface Props {
   onConnect: (from: string, to: string) => void;
   onDelete: () => void;
   /** Called with the canvas API once it is ready (fit, layout). */
-  onReady?: (api: CanvasApi) => void;
+  onReady?: (api: CanvasApi | undefined) => void;
 }
 
 export interface CanvasApi {
@@ -163,7 +163,11 @@ export function GraphCanvas(props: Props) {
         layout.run();
       }),
     });
-    return () => cy.destroy();
+    return () => {
+      // The App may still hold the API after a switch to a grid
+      propsRef.current.onReady?.(undefined);
+      cy.destroy();
+    };
   }, []);
 
   // Graph structure and labels

@@ -1,6 +1,6 @@
 import { StreamLanguage } from '@codemirror/language';
 import { type Diagnostic as CmDiagnostic, lintGutter, setDiagnostics } from '@codemirror/lint';
-import { Annotation, EditorState } from '@codemirror/state';
+import { Annotation, EditorState, Compartment } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
 import { useEffect, useRef } from 'preact/hooks';
@@ -24,6 +24,13 @@ const notation = StreamLanguage.define({
   },
 });
 
+const wrapping = new Compartment();
+
+/** The text is a grid when its first line that isn't blank or a comment is "grid ...". */
+function isGrid(text: string): boolean {
+  return /^(?:\s*(?:#.*)?\n)*\s*grid\b/.test(text);
+}
+
 interface Props {
   text: string;
   diagnostics: Diagnostic[];
@@ -45,7 +52,7 @@ export function TextEditor({ text, diagnostics, onChange }: Props) {
           basicSetup,
           notation,
           lintGutter(),
-          EditorView.lineWrapping,
+          wrapping.of(isGrid(text) ? [] : EditorView.lineWrapping),
           EditorView.contentAttributes.of({ 'aria-label': 'Problem as text' }),
           EditorView.updateListener.of((u) => {
             if (u.docChanged && !u.transactions.some((t) => t.annotation(external))) {
@@ -57,6 +64,12 @@ export function TextEditor({ text, diagnostics, onChange }: Props) {
     });
     return () => view.current?.destroy();
   }, []);
+
+  // Map rows of a grid are easier to read without wrapping
+  const grid = isGrid(text);
+  useEffect(() => {
+    view.current!.dispatch({ effects: wrapping.reconfigure(grid ? [] : EditorView.lineWrapping) });
+  }, [grid]);
 
   // Text changed outside the editor (canvas edits, undo, examples)
   useEffect(() => {

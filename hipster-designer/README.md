@@ -7,12 +7,16 @@ code and a JUnit test. It is published at https://gahrae.github.io/hipster/desig
   weighted edges, a start and a goal, and a heuristic (none, straight-line distance between the positions, or a
   table of values). The page checks the problem: missing start or goal, unreachable goal, negative weights,
   edges defined twice, and heuristics that overestimate the real cost.
+- **Grids**: paint walls, terrain costs (2 to 9), the start and the goal on a grid of up to 100 × 100 cells, with
+  4 or 8 moves and a Manhattan or octile distance heuristic, or generate a random maze. Hipster's ASCII mazes
+  can be pasted as text.
 - **Algorithms**: the 18 graph search algorithms of Hipster, with their parameters. The ones that can't be used
   (for example Dijkstra with negative weights) are disabled, with the reason.
 - **Run**: the search runs in a Web Worker with a step limit and a Cancel button. The result can be replayed
   step by step: states returned by the algorithm, the path of the current state, and the solution.
-- **Code**: a Java class with the problem and the algorithm, and, after a run, a JUnit 5 test that checks the
-  path and the cost found in the page. Copy it, or download a Maven project.
+- **Code**: a Java class with the problem and the algorithm (for a grid: the map, and the graph built from it
+  in a loop), and, after a run, a JUnit 5 test that checks that the path is valid and, for optimal algorithms,
+  has the cost found in the page. Copy it, or download a Maven project.
 - Undo and redo, autosave in the browser, export and import (JSON, CSV edge lists, text), links that contain
   the problem, and examples.
 
@@ -24,7 +28,10 @@ The searches don't use a JavaScript copy of the algorithms: `hipster-core` and a
 (`src/main/java`) are compiled to JavaScript by [TeaVM](https://teavm.org). The facade
 (`DesignerRuntime.runGraphSearch`) receives the problem as text, builds it with `GraphBuilder` and
 `GraphSearchProblem` exactly like the generated code does, and returns every node the algorithm returns.
-So the page shows the same path as the Java code. The build checks it: see below.
+So the page runs the same code as the Java program. The build checks it: see below. One difference: TeaVM's
+`PriorityQueue` breaks ties between equal elements in another order than the JDK's (both are correct), so with
+many equal-cost paths, as on grids, the JVM can return another path of the same cost. The generated test allows
+for that.
 
 The page (`web/`) is TypeScript with Preact, Cytoscape.js (canvas) and CodeMirror (text), built with Vite.
 
@@ -45,7 +52,8 @@ This runs, in `hipster-designer`:
 4. A check of the generated code: for every example and every algorithm, the problem is run with the
    JavaScript runtime and the Java class and test are generated with that result
    (`npm run check:generated`); Maven then compiles them and runs the tests on the JVM
-   (`target/generated-check`). It fails if the code doesn't compile or the JVM finds a different path.
+   (`target/generated-check`). It fails if the code doesn't compile, or the JVM finds an invalid path or, with
+   an optimal algorithm, another cost.
 
 `-DskipTests` skips the tests and the check.
 
@@ -80,6 +88,17 @@ pos A 120 40          # position on the canvas
 ```
 
 State names use letters, digits, `_` and `.`. Nodes without a position are placed automatically.
+
+A grid starts with `grid 4` or `grid 8` (the moves):
+
+```
+grid 8                # 8 moves: diagonals cost 1.41 times the cell, and can't cut wall corners
+heuristic distance    # Manhattan (4 moves) or octile (8 moves) distance times the lowest cost
+S...X....             # one line per row: . or space free (cost 1), 2-9 cost of entering the cell,
+..2.X..G.             # S start, G goal, any other character a wall
+```
+
+Its states are the free cells, named `x,y` (column, row, from 0 at the top left).
 
 ## Generated code
 

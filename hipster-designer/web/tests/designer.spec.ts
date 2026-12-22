@@ -94,7 +94,7 @@ test('generates the Java code and the test', async ({ page }) => {
   await expect(page.getByTestId('result-summary')).toBeVisible();
   await page.getByTestId('code-tab').click();
   await page.getByRole('tab', { name: 'GraphProblemTest.java' }).click();
-  await expect(page.getByTestId('code')).toContainText('assertEquals(Arrays.asList("Arad", "Sibiu", "Rimnicu_Vilcea", "Pitesti", "Bucharest"),');
+  await expect(page.getByTestId('code')).toContainText('The designer found the path Arad, Sibiu, Rimnicu_Vilcea, Pitesti, Bucharest (cost 418).');
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download Maven project' }).click();
   expect((await download).suggestedFilename()).toBe('GraphProblem.zip');
@@ -134,4 +134,57 @@ test('cancels a long search', async ({ page }) => {
   await page.getByTestId('algorithm').selectOption('bfs');
   await page.getByTestId('run').click();
   await expect(page.getByTestId('result-summary')).toHaveText('No path to the goal.');
+});
+
+/** Screen position of the centre of a grid cell. */
+async function cellPosition(page: Page, x: number, y: number, width: number, height: number) {
+  const box = (await page.getByTestId('grid-canvas').boundingBox())!;
+  const size = Math.max(4, Math.min(48, Math.floor(Math.min((box.width - 16) / width, (box.height - 16) / height))));
+  const ox = Math.floor((box.width - size * width) / 2);
+  const oy = Math.floor((box.height - size * height) / 2);
+  return { x: box.x + ox + (x + 0.5) * size, y: box.y + oy + (y + 0.5) * size };
+}
+
+test('paints a grid and searches it', async ({ page }) => {
+  await page.getByTestId('problem-type').selectOption('grid');
+  await expect(page.locator('.cm-content')).toContainText('grid 8');
+  await page.getByLabel('Moves').selectOption('4');
+
+  // Drag a wall down column 10, leaving the bottom row open
+  const from = await cellPosition(page, 10, 0, 20, 12);
+  const to = await cellPosition(page, 10, 10, 20, 12);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 20 });
+  await page.mouse.up();
+  await expect(page.locator('.cm-content')).toContainText('..........X.........');
+
+  await page.getByTestId('algorithm').selectOption('astar');
+  await page.getByTestId('run').click();
+  // Down 5 rows, along 19 columns and up 5 rows
+  await expect(page.getByTestId('result-summary')).toContainText('Path found: cost 29, 29 edges.');
+
+  // Hovering shows the cell, its cost and its estimate
+  const cell = await cellPosition(page, 3, 2, 20, 12);
+  await page.mouse.move(cell.x, cell.y);
+  await expect(page.getByTestId('grid-status')).toHaveText('Cell 3,2: cost 1, h 20, expanded');
+
+  // Undo removes the wall
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('.cm-content')).not.toContainText('X');
+});
+
+test('runs the maze example and generates its code', async ({ page }) => {
+  await page.getByTestId('examples').selectOption('maze');
+  await page.getByTestId('run').click();
+  await expect(page.getByTestId('result-summary')).toContainText('Path found');  await page.getByTestId('code-tab').click();
+  await expect(page.getByTestId('code')).toContainText('private static final String[] MAP = {');
+});
+
+test('reports grid errors in the text', async ({ page }) => {
+  await setText(page, 'grid 8\nS..S..G\n');
+  await expect(page.getByText('The text has errors; the canvas shows the last valid graph.')).toBeVisible();
+  await page.locator('.cm-lintRange-error').first().hover();
+  await expect(page.getByText('There is more than one S: the grid has one start')).toBeVisible();
+  await expect(page.getByTestId('run')).toBeDisabled();
 });

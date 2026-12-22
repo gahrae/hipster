@@ -1,3 +1,5 @@
+import type { GridModel } from './grid.ts';
+
 /** Graph search problem edited in the designer. */
 
 export interface GraphNode {
@@ -31,6 +33,10 @@ export interface GraphModel {
   heuristic: HeuristicMode;
   /** Heuristic values of the 'table' mode. Missing states estimate 0. */
   table: Record<string, number>;
+  /** Set when the graph comes from a grid (see gridToGraph): the grid is what is edited. */
+  grid?: GridModel;
+  /** Factor of the straight-line distance between positions used by D* Lite, when it isn't computed from the edges. */
+  pairScale?: number;
 }
 
 export const NAME_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_.]*$/;

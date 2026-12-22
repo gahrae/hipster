@@ -39,13 +39,25 @@ export function analyse(model: GraphModel): Analysis {
   const heuristic = heuristicValues(model);
   let goalReachable = false;
 
+  const grid = model.grid !== undefined;
   if (model.nodes.length === 0) {
-    problems.push({ severity: 'error', message: 'The graph is empty. Double-click the canvas to add a node, or type edges like "A -- B 4".' });
+    problems.push({
+      severity: 'error',
+      message: grid ? 'Every cell is a wall.' : 'The graph is empty. Double-click the canvas to add a node, or type edges like "A -- B 4".',
+    });
   }
-  if (!model.start) problems.push({ severity: 'error', message: 'There is no start state. Select a node and click "Start".' });
-  if (!model.goal) problems.push({ severity: 'error', message: 'There is no goal state. Select a node and click "Goal".' });
+  if (!model.start) {
+    problems.push({ severity: 'error', message: grid ? 'There is no start cell. Choose the Start tool and click a cell.' : 'There is no start state. Select a node and click "Start".' });
+  }
+  if (!model.goal) {
+    problems.push({ severity: 'error', message: grid ? 'There is no goal cell. Choose the Goal tool and click a cell.' : 'There is no goal state. Select a node and click "Goal".' });
+  }
   if (model.start && !model.edges.some((e) => e.from === model.start || (!model.directed && e.to === model.start))) {
-    problems.push({ severity: 'error', message: `The start state ${model.start} has no edges leaving it.`, nodes: [model.start] });
+    problems.push({
+      severity: 'error',
+      message: grid ? `The start cell ${model.start} is surrounded by walls.` : `The start state ${model.start} has no edges leaving it.`,
+      nodes: [model.start],
+    });
   }
 
   if (model.start && model.goal) {
@@ -87,7 +99,8 @@ export function analyse(model: GraphModel): Analysis {
       problems.push({ severity: 'warning', message: 'The straight-line heuristic is 0 everywhere: some edge has a weight of 0 or less.' });
     }
   }
-  if (model.heuristic !== 'none') {
+  // The grid heuristic never overestimates (it uses the lowest cell cost)
+  if (model.heuristic !== 'none' && !grid) {
     const over = overestimates(model, heuristic);
     if (over.length) {
       const list = over.slice(0, 5).map((o) => `${o.state} (${o.estimate} > ${o.cost})`).join(', ');
@@ -112,7 +125,7 @@ export function availability(def: AlgorithmDef, model: GraphModel, analysis: Ana
   if (analysis.negativeWeights && !def.negativeWeights) {
     return { enabled: false, note: 'Needs weights of 0 or more.' };
   }
-  if (def.pairHeuristic && model.heuristic !== 'distance') {
+  if (def.pairHeuristic && model.heuristic !== 'distance' && !model.pairScale) {
     return { enabled: true, note: 'Only uses the straight-line heuristic ("distance"); without it, it estimates 0.' };
   }
   if (def.usesHeuristic && model.heuristic === 'none') {

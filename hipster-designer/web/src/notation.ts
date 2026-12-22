@@ -1,3 +1,4 @@
+import { formatGrid, gridToGraph, parseGrid } from './grid.ts';
 import { type GraphModel, NAME_PATTERN, emptyModel } from './model.ts';
 
 /**
@@ -13,6 +14,13 @@ import { type GraphModel, NAME_PATTERN, emptyModel } from './model.ts';
  *   h A 5                 (heuristic table value)
  *   pos A 120 40          (position on the canvas)
  *   # comment
+ *
+ * or a grid (see grid.ts):
+ *
+ *   grid 8                (moves: 4 or 8)
+ *   heuristic distance
+ *   S..X....
+ *   .2.X..G.
  */
 
 export interface Diagnostic {
@@ -30,13 +38,20 @@ export interface ParseResult {
 const KEYWORDS = ['directed', 'undirected', 'node', 'start', 'goal', 'heuristic', 'h', 'pos'];
 
 export function parseNotation(text: string): ParseResult {
+  const lines = text.split(/\r?\n/);
+  // A grid starts with "grid 4" or "grid 8" (after comments and blank lines)
+  const header = lines.findIndex((l) => l.replace(/#.*/, '').trim() !== '');
+  if (header >= 0 && /^\s*grid\b/.test(lines[header])) {
+    const words = lines[header].replace(/#.*/, '').trim().split(/\s+/);
+    const r = parseGrid(lines, header + 1, words.length === 2 ? words[1] : '');
+    return { model: r.grid ? gridToGraph(r.grid) : emptyModel(), diagnostics: r.diagnostics };
+  }
   const model = emptyModel();
   const diagnostics: Diagnostic[] = [];
   const nodeIndex = new Map<string, number>();
   let directedLine = 0;
   let heuristicSet = false;
   const edgeOps: { op: string; line: number }[] = [];
-  const lines = text.split(/\r?\n/);
 
   const error = (line: number, message: string) => diagnostics.push({ line, severity: 'error', message });
 
@@ -169,6 +184,7 @@ export function formatNumber(value: number): string {
 }
 
 export function formatNotation(model: GraphModel): string {
+  if (model.grid) return formatGrid(model.grid);
   const out: string[] = [model.directed ? 'directed' : 'undirected'];
   if (model.start) out.push(`start ${model.start}`);
   if (model.goal) out.push(`goal ${model.goal}`);
