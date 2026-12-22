@@ -1,6 +1,7 @@
 import { formatGrid, gridToGraph, parseGrid } from './grid.ts';
 import { type GraphModel, NAME_PATTERN, emptyModel } from './model.ts';
 import { formatPuzzle, parsePuzzle, puzzleToModel } from './puzzle.ts';
+import { formatQueens, parseQueens, queensToModel } from './queens.ts';
 
 /**
  * Text notation of a graph problem, one item per line:
@@ -29,6 +30,12 @@ import { formatPuzzle, parsePuzzle, puzzleToModel } from './puzzle.ts';
  *   heuristic manhattan   (none, misplaced or manhattan)
  *   start 867/254/3_1
  *   goal 123/456/78_
+ *
+ * or N-Queens (see queens.ts), for local search:
+ *
+ *   queens 8
+ *   start 0 0 0 0 0 0 0 0 (column of the queen of each row)
+ *   seed 1                (random numbers of the stochastic algorithms)
  */
 
 export interface Diagnostic {
@@ -53,6 +60,11 @@ export function parseNotation(text: string): ParseResult {
     const words = lines[header].replace(/#.*/, '').trim().split(/\s+/);
     const r = parseGrid(lines, header + 1, words.length === 2 ? words[1] : '');
     return { model: r.grid ? gridToGraph(r.grid) : emptyModel(), diagnostics: r.diagnostics };
+  }
+  if (header >= 0 && /^\s*queens\b/.test(lines[header])) {
+    const words = lines[header].replace(/#.*/, '').trim().split(/\s+/);
+    const r = parseQueens(lines, header + 1, words.length === 2 ? words[1] : '');
+    return { model: r.queens ? queensToModel(r.queens) : emptyModel(), diagnostics: r.diagnostics };
   }
   if (header >= 0 && /^\s*puzzle\b/.test(lines[header])) {
     const words = lines[header].replace(/#.*/, '').trim().split(/\s+/);
@@ -199,6 +211,7 @@ export function formatNumber(value: number): string {
 export function formatNotation(model: GraphModel): string {
   if (model.grid) return formatGrid(model.grid);
   if (model.puzzle) return formatPuzzle(model.puzzle);
+  if (model.queens) return formatQueens(model.queens);
   const out: string[] = [model.directed ? 'directed' : 'undirected'];
   if (model.start) out.push(`start ${model.start}`);
   if (model.goal) out.push(`goal ${model.goal}`);

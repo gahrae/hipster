@@ -85,6 +85,16 @@ export class Trace {
   }
 }
 
+/** Local search: the first board with the lowest score among the steps (what the generated solve() returns). */
+export function bestLocal(trace: Trace): { board: string; score: number } | undefined {
+  let best: { board: string; score: number } | undefined;
+  for (const node of trace.result.steps) {
+    const score = trace.estimate(node) ?? 0;
+    if (!best || score < best.score) best = { board: trace.state(node), score };
+  }
+  return best;
+}
+
 /**
  * Number of times each state has been returned up to a step, updated incrementally as the
  * playback moves back and forth.

@@ -340,3 +340,35 @@ test('edits the puzzle by sliding tiles', async ({ page }) => {
   await setText(page, 'puzzle 3\nstart 123/456/87_\n');
   await expect(page.getByTestId('problems')).toContainText("can't reach the goal");
 });
+
+test('solves 8 queens with local search and plots the score', async ({ page }) => {
+  await page.getByTestId('examples').selectOption('queens');
+  await expect(page.getByTestId('algorithm')).toHaveValue('hillclimbing');
+  await expect(page.getByTestId('algorithm').locator('option[value="astar"]')).toHaveCount(0);
+  await page.getByTestId('run').click();
+  await expect(page.getByTestId('result-summary')).toContainText('without a solution');
+  await page.getByTestId('algorithm').selectOption('randomrestart');
+  await page.getByTestId('run').click();
+  await expect(page.getByTestId('result-summary')).toContainText('Solved: no queens attack each other');
+  await expect(page.getByTestId('score-chart')).toBeVisible();
+  await page.getByRole('button', { name: 'Last step' }).click();
+  await expect(page.locator('[data-testid="current-queens"] .attacked')).toHaveCount(0);
+  // Clicking the chart goes to that step
+  await page.getByTestId('score-chart').click({ position: { x: 40, y: 50 } });
+  await expect(page.getByTestId('current-queens')).toBeVisible();
+  await page.getByTestId('code-tab').click();
+  await expect(page.getByTestId('code')).toContainText('Hipster.createRandomRestartHillClimbing(generator, 20)');
+});
+
+test('moves a queen by clicking the start board', async ({ page }) => {
+  await page.getByTestId('examples').selectOption('queens');
+  await page.getByTestId('start-queens').getByRole('gridcell', { name: 'Row 2, column 3' }).click();
+  await expect(page.getByTestId('start-queens')).toHaveAttribute('data-board', '0,2,0,0,0,0,0,0');
+  await expect(page.locator('.cm-content')).toContainText('start 0 2 0 0 0 0 0 0');
+});
+
+test('opens a local search from the guide on N-Queens', async ({ page }) => {
+  await page.goto('/#a=tabu');
+  await expect(page.getByTestId('algorithm')).toHaveValue('tabu');
+  await expect(page.getByTestId('queens-view')).toBeVisible();
+});

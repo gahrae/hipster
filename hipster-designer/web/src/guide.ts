@@ -7,6 +7,8 @@ import type { GraphModel } from './model.ts';
  * asks the rest (for example how good the path must be).
  */
 export function guideLink(model: GraphModel, analysis: Analysis, base = '../algorithm-guide.html'): string {
+  // N-Queens: a solution, with local optima, few neighbours, and random boards are easy to make
+  if (model.queens) return base + '#goal=solution&traps=yes&neighbours=few&restart=yes&from=designer';
   const weights = new Set(model.edges.map((e) => e.weight));
   const answers: [string, string][] = [
     ['goal', 'path'],

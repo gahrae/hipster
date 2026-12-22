@@ -66,6 +66,10 @@ final class GraphProblemSpec {
     int limit = 200000;
     /** Size of the sliding puzzle (3 for the 8-puzzle), or 0 for a graph. States are boards like "123/4_6/758". */
     int puzzle = 0;
+    /** Number of queens of an N-Queens problem (searched with local search), or 0. */
+    int queens = 0;
+    /** Seed of the random numbers of the stochastic local searches and the random restarts. */
+    long seed = 1;
     /** Heuristic of a puzzle: none, misplaced or manhattan. */
     String heuristicName = "none";
 
@@ -108,6 +112,12 @@ final class GraphProblemSpec {
                 } else if (key.equals("puzzle")) {
                     expect(f, 2);
                     spec.puzzle = Integer.parseInt(f[1]);
+                } else if (key.equals("queens")) {
+                    expect(f, 2);
+                    spec.queens = Integer.parseInt(f[1]);
+                } else if (key.equals("seed")) {
+                    expect(f, 2);
+                    spec.seed = Long.parseLong(f[1]);
                 } else if (key.equals("heuristic")) {
                     expect(f, 2);
                     spec.heuristicName = f[1];
@@ -124,7 +134,7 @@ final class GraphProblemSpec {
             }
         }
         if (spec.start == null) throw new IllegalArgumentException("No start state");
-        if (spec.goal == null) throw new IllegalArgumentException("No goal state");
+        if (spec.goal == null && spec.queens == 0) throw new IllegalArgumentException("No goal state");
         if (spec.algorithm == null) throw new IllegalArgumentException("No algorithm");
         return spec;
     }

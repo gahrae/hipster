@@ -13,6 +13,8 @@ import { TextEditor } from './components/TextEditor.tsx';
 import { EXAMPLES } from './examples.ts';
 import { GridCanvas, type GridTool } from './components/GridCanvas.tsx';
 import { PuzzleView } from './components/PuzzleView.tsx';
+import { QueensView } from './components/QueensView.tsx';
+import { type QueensModel, emptyQueens, formatQueens, queensToModel } from './queens.ts';
 import { type PuzzleModel, emptyPuzzle, formatPuzzle, puzzleToModel } from './puzzle.ts';
 import { type GridModel, emptyGrid, formatGrid, gridToGraph, randomMaze } from './grid.ts';
 import { type Layout, defaultLayout, loadLayout, movePanel, saveLayout, setCollapsed, setWidth, sideOf } from './layout.ts';
@@ -22,7 +24,7 @@ import { DEFAULT_LIMIT, type SavedState, autosave, exportJson, importFile, initi
 import { SearchRunner } from './runner.ts';
 import { makeFragment, readFragment } from './share.ts';
 import { toRuntimeSpec } from './spec.ts';
-import { ExpansionCounter, Trace } from './trace.ts';
+import { ExpansionCounter, Trace, bestLocal } from './trace.ts';
 
 const HISTORY_LIMIT = 200;
 
@@ -32,7 +34,12 @@ function parse(text: string): { model?: GraphModel; diagnostics: Diagnostic[] } 
 }
 
 export function App() {
-  const initial = useMemo(initialState, []);
+  const initial = useMemo(() => {
+    const s = initialState();
+    // A link to a local search (from the guide) needs an N-Queens problem
+    if (algorithmById(s.algorithm)?.local && !/^\s*queens\b/m.test(s.text)) return { ...s, text: EXAMPLES.find((x) => x.id === 'queens')!.text };
+    return s;
+  }, []);
   const first = useMemo(() => parse(initial.text), []);
   const [text, setText] = useState(initial.text);
   const [model, setModel] = useState<GraphModel>(first.model ?? placeNodes(parseNotation('').model));
@@ -135,6 +142,7 @@ export function App() {
 
   const applyGrid = (g: GridModel) => applyModel(gridToGraph(g));
   const applyPuzzle = (p: PuzzleModel) => applyModel(puzzleToModel(p));
+  const applyQueens = (q: QueensModel) => applyModel(queensToModel(q));
 
   const onTextChange = (newText: string) => {
     setText(newText);
@@ -171,12 +179,27 @@ export function App() {
     setSelection(undefined);
   };
 
+  // Local search runs only on N-Queens, and N-Queens only with local search
+  const isQueens = model.queens !== undefined;
+  useEffect(() => {
+    if (isQueens && !algorithm.local) setAlgorithmId('hillclimbing');
+    if (!isQueens && algorithm.local && !textHasErrors) setAlgorithmId('astar');
+  }, [isQueens]);
+
+  /** A link to a local search (from the guide) opens the N-Queens example when the problem isn't N-Queens. */
+  const queensFor = (algorithmId: string | undefined) => {
+    if (!algorithmById(algorithmId ?? '')?.local || isQueens) return;
+    const ex = EXAMPLES.find((x) => x.id === 'queens')!;
+    loadText(ex.text);
+  };
+
   // A shared link opened in a page that is already open
   useEffect(() => {
     const onHash = () => {
       const shared = readFragment(location.hash);
       if (shared.text === undefined) {
         if (shared.algorithm && algorithmById(shared.algorithm)) {
+          queensFor(shared.algorithm);
           setAlgorithmId(shared.algorithm);
           setTab('run');
           setLayout((l) => setCollapsed(l, 'search', false));
@@ -365,6 +388,7 @@ export function App() {
   const expected: ExpectedResult | undefined = useMemo(() => {
     const r = run?.result;
     if (!r || !r.ok || stale || r.limitReached || !run?.trace) return undefined;
+    if (model.queens) return { found: r.found, ...bestLocal(run.trace) };
     return { found: r.found, path: run.trace.solutionPath, cost: run.trace.solutionCost };
   }, [run, stale]);
 
@@ -423,13 +447,15 @@ export function App() {
             }}
             onDelete={deleteSelection}
             onKind={(kind) => {
-              if (kind === (model.puzzle ? 'puzzle' : model.grid ? 'grid' : 'graph')) return;
-              loadText(kind === 'grid' ? formatGrid(emptyGrid(20, 12)) : kind === 'puzzle' ? formatPuzzle(emptyPuzzle()) : 'undirected\n');
+              if (kind === (model.queens ? 'queens' : model.puzzle ? 'puzzle' : model.grid ? 'grid' : 'graph')) return;
+              loadText(kind === 'grid' ? formatGrid(emptyGrid(20, 12)) : kind === 'puzzle' ? formatPuzzle(emptyPuzzle())
+                : kind === 'queens' ? formatQueens(emptyQueens()) : 'undirected\n');
               setRun(undefined);
               setTimeout(() => canvas.current?.fit(), 0);
             }}
             onGrid={applyGrid}
             onPuzzle={applyPuzzle}
+            onQueens={applyQueens}
           />
           <h2>Text</h2>
           {textHasErrors && <p class="error small">The text has errors; the canvas shows the last valid graph.</p>}
@@ -507,7 +533,16 @@ export function App() {
 
   const centerSection = (
         <section class="center" key="canvas">
-          {model.puzzle ? (
+          {model.queens ? (
+            <QueensView
+              queens={model.queens}
+              trace={tab === 'run' && !stale ? run?.trace : undefined}
+              position={position}
+              current={shownOverlay?.current ?? (shownOverlay?.solution ? shownOverlay.path[shownOverlay.path.length - 1] : undefined)}
+              onPosition={(p) => { setPlaying(false); setPosition(p); }}
+              onChange={applyQueens}
+            />
+          ) : model.puzzle ? (
             <PuzzleView puzzle={model.puzzle} overlay={shownOverlay} onChange={applyPuzzle} />
           ) : model.grid ? (
             <>
@@ -636,6 +671,8 @@ export function App() {
               loadText(formatGrid(emptyGrid(20, 12)));
             } else if (value === 'new-puzzle') {
               loadText(formatPuzzle(emptyPuzzle()));
+            } else if (value === 'new-queens') {
+              loadText(formatQueens(emptyQueens()));
             } else {
               const ex = EXAMPLES.find((x) => x.id === value);
               if (ex) {
@@ -652,6 +689,7 @@ export function App() {
           <option value="new">New empty graph</option>
           <option value="new-grid">New empty grid</option>
           <option value="new-puzzle">New 8-puzzle</option>
+          <option value="new-queens">New N-Queens</option>
           {EXAMPLES.map((x) => <option value={x.id} title={x.description}>{x.name}</option>)}
         </select>
         <button type="button" onClick={undo} title="Undo (Ctrl+Z)">Undo</button>
@@ -743,6 +781,12 @@ function Help({ onClose, onResetLayout }: { onClose: () => void; onResetLayout: 
         <li>Heuristics: misplaced tiles, or the Manhattan distance of the tiles to their place (better informed). Neither overestimates.</li>
         <li>The replay shows the board expanded at each step and the moves that reach it.</li>
       </ul>
+      <h3>N-Queens (local search)</h3>
+      <ul>
+        <li>Choose Problem: N-Queens, or the 8 queens example. Local search improves a board instead of finding a path: it stops when no queens attack each other, or when it gets stuck.</li>
+        <li>Click a square of the start board to move a queen. The seed fixes the random choices, so a run can be repeated (the generated Java code finds the same board).</li>
+        <li>The chart shows the score at each step: click it to replay from there.</li>
+      </ul>
       <h3>Text notation</h3>
       <pre>{`undirected            # or: directed
 A -- B 4              # edge with weight 4 (default 1)
@@ -761,6 +805,9 @@ S...X....             # . free, X wall, 2-9 cost,
 heuristic manhattan   # none, misplaced or manhattan
 start _52/481/763     # rows separated by /, _ blank
 goal 123/456/78_      # optional: tiles in order`}</pre>
+      <pre>{`queens 8
+start 0 0 0 0 0 0 0 0 # column of each row's queen
+seed 1                # random numbers`}</pre>
       <p>
         Editing on the canvas rewrites the text (comments are lost). The straight-line heuristic is the distance
         between positions, scaled down so it never overestimates the cost of an edge.

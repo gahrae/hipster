@@ -51,4 +51,11 @@ export const EXAMPLES: Example[] = [
     algorithm: 'astar',
     text: "# The 8-puzzle: slide a tile into the blank (_) at each move, which costs 1. This board is 18 moves away.\n# Boards are written row by row, rows separated by '/'. Try the misplaced tiles heuristic, or none.\npuzzle 3\nheuristic manhattan\nstart _52/481/763\ngoal 123/456/78_\n",
   },
+  {
+    id: 'queens',
+    name: '8 queens (local search)',
+    description: 'Place 8 queens so that none attacks another: hill climbing gets stuck, restarts and tabu search escape.',
+    algorithm: 'hillclimbing',
+    text: "# 8 queens, all in the first column: 28 pairs attack each other. Hill climbing gets stuck in a local minimum;\n# try random-restart hill climbing, tabu search or simulated annealing.\nqueens 8\nstart 0 0 0 0 0 0 0 0\nseed 1\n",
+  },
 ];

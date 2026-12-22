@@ -2,10 +2,11 @@ import type { Analysis } from '../analysis.ts';
 import { type GridModel, MAX_GRID_SIZE, minCost, resizeGrid } from '../grid.ts';
 import { type GraphModel, NAME_PATTERN, findNode } from '../model.ts';
 import { formatNumber } from '../notation.ts';
+import { MAX_QUEENS, MIN_QUEENS, type QueensModel, conflicts, randomQueens, resizeQueens } from '../queens.ts';
 import { PUZZLE_SIZES, type PuzzleModel, emptyPuzzle, shuffled, solvedBoard } from '../puzzle.ts';
 import type { Selection } from './GraphCanvas.tsx';
 
-export type ProblemKind = 'graph' | 'grid' | 'puzzle';
+export type ProblemKind = 'graph' | 'grid' | 'puzzle' | 'queens';
 
 interface Props {
   model: GraphModel;
@@ -17,6 +18,7 @@ interface Props {
   onKind: (kind: ProblemKind) => void;
   onGrid: (grid: GridModel) => void;
   onPuzzle: (puzzle: PuzzleModel) => void;
+  onQueens: (queens: QueensModel) => void;
 }
 
 function NumberInput({ value, onCommit, label, testId }: { value: number; onCommit: (v: number) => void; label: string; testId?: string }) {
@@ -129,28 +131,75 @@ function PuzzleControls({ puzzle, onPuzzle }: { puzzle: PuzzleModel; onPuzzle: (
   );
 }
 
-export function ProblemPanel({ model, analysis, selection, onChange, onRename, onDelete, onKind, onGrid, onPuzzle }: Props) {
+function QueensControls({ queens, onQueens }: { queens: QueensModel; onQueens: (q: QueensModel) => void }) {
+  return (
+    <>
+      <div class="row">
+        <label>
+          Queens{' '}
+          <input
+            type="number"
+            aria-label="Queens"
+            min={MIN_QUEENS}
+            max={MAX_QUEENS}
+            value={queens.size}
+            onChange={(e) => {
+              const v = Math.round(Number((e.target as HTMLInputElement).value));
+              if (v >= MIN_QUEENS && v <= MAX_QUEENS) onQueens(resizeQueens(queens, v));
+            }}
+          />
+        </label>
+        <label title="Random numbers of the stochastic algorithms and the random restarts: the same seed gives the same run">
+          Seed{' '}
+          <input
+            type="number"
+            aria-label="Seed"
+            value={queens.seed}
+            onChange={(e) => {
+              const v = Number((e.target as HTMLInputElement).value);
+              if (Number.isSafeInteger(v)) onQueens({ ...queens, seed: v });
+            }}
+          />
+        </label>
+      </div>
+      <div class="row">
+        <button type="button" onClick={() => onQueens({ ...queens, start: randomQueens(queens.size) })}>Random board</button>
+        <button type="button" onClick={() => onQueens({ ...queens, start: queens.start.map(() => 0) })}>All in column 1</button>
+      </div>
+      <p class="hint">
+        Place {queens.size} queens so that none attacks another. Each row has one queen; a move puts a queen in another
+        column of its row ({queens.size * (queens.size - 1)} neighbours). Local search minimizes the pairs of queens that
+        attack each other ({conflicts(queens.start)} at the start) and stops at 0. It doesn't look for a path, and it can
+        get stuck in a local minimum.
+      </p>
+    </>
+  );
+}
+
+export function ProblemPanel({ model, analysis, selection, onChange, onRename, onDelete, onKind, onGrid, onPuzzle, onQueens }: Props) {
   const kindSelect = (
     <label>
       Problem{' '}
       <select
         aria-label="Problem type"
         data-testid="problem-type"
-        value={model.puzzle ? 'puzzle' : model.grid ? 'grid' : 'graph'}
+        value={model.queens ? 'queens' : model.puzzle ? 'puzzle' : model.grid ? 'grid' : 'graph'}
         onChange={(e) => onKind((e.target as HTMLSelectElement).value as ProblemKind)}
       >
         <option value="graph">graph</option>
         <option value="grid">grid</option>
         <option value="puzzle">sliding puzzle</option>
+        <option value="queens">N-Queens (local search)</option>
       </select>
     </label>
   );
-  if (model.grid || model.puzzle) {
+  if (model.grid || model.puzzle || model.queens) {
     return (
       <div class="problem-panel">
         <div class="row">{kindSelect}</div>
         {model.grid && <GridControls grid={model.grid} onGrid={onGrid} />}
         {model.puzzle && <PuzzleControls puzzle={model.puzzle} onPuzzle={onPuzzle} />}
+        {model.queens && <QueensControls queens={model.queens} onQueens={onQueens} />}
         {analysis.problems.length > 0 && (
           <ul class="problems" data-testid="problems">
             {analysis.problems.map((p) => <li class={p.severity}>{p.message}</li>)}

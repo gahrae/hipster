@@ -52,6 +52,7 @@ function analysePuzzle(model: GraphModel): Analysis {
 
 export function analyse(model: GraphModel): Analysis {
   if (model.puzzle) return analysePuzzle(model);
+  if (model.queens) return { problems: [], blocking: false, negativeWeights: false, goalReachable: true, heuristic: {}, overestimates: false };
   const problems: Problem[] = [];
   const negativeWeights = model.edges.some((e) => e.weight < 0);
   const heuristic = heuristicValues(model);
@@ -146,6 +147,11 @@ export interface Availability {
 export function availability(def: AlgorithmDef, model: GraphModel, analysis: Analysis): Availability {
   if (analysis.negativeWeights && !def.negativeWeights) {
     return { enabled: false, note: 'Needs weights of 0 or more.' };
+  }
+  if (model.queens || def.local) {
+    if (!model.queens) return { enabled: false, note: 'Local search: for N-Queens' };
+    if (!def.local) return { enabled: false, note: 'Finds paths: use local search' };
+    return { enabled: true };
   }
   if (model.puzzle) {
     if (def.usesHeuristic && model.puzzle.heuristic === 'none') return { enabled: true, note: 'No heuristic is set, so every board estimates 0.' };

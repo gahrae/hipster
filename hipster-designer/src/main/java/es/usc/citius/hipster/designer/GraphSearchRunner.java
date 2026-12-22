@@ -231,6 +231,12 @@ final class GraphSearchRunner {
     }
 
     void search() {
+        if (spec.queens > 0) {
+            // Local search: the goal is a board without conflicts
+            recorder = new SearchRecorder(null, spec.limit);
+            recorder.search(LocalSearches.iterator(spec), false);
+            return;
+        }
         recorder = new SearchRecorder(spec.goal, spec.limit);
         recorder.search(createIterator(), runsToTheEnd());
     }

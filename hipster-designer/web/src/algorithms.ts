@@ -15,7 +15,7 @@ export interface AlgorithmDef {
   name: string;
   /** Hipster factory method. */
   factory: string;
-  group: 'Uninformed' | 'Shortest path' | 'Heuristic' | 'Low memory' | 'Anytime and incremental';
+  group: 'Uninformed' | 'Shortest path' | 'Heuristic' | 'Low memory' | 'Anytime and incremental' | 'Local search';
   /** One-line description. */
   summary: string;
   /** Finds the cheapest path (with non-negative weights and, if it uses one, an admissible heuristic). */
@@ -30,6 +30,10 @@ export interface AlgorithmDef {
   components: boolean;
   /** For D* Lite: the heuristic estimates the cost between any two states. */
   pairHeuristic?: boolean;
+  /** Local search: improves a solution (N-Queens) instead of finding a path. */
+  local?: boolean;
+  /** Uses the random numbers of the seed. */
+  random?: boolean;
 }
 
 export const ALGORITHMS: AlgorithmDef[] = [
@@ -136,6 +140,50 @@ export const ALGORITHMS: AlgorithmDef[] = [
     summary: 'Searches backwards from the goal and replans as an agent moves. Uses the straight-line heuristic between states.',
     optimal: true, usesHeuristic: true, negativeWeights: false, params: [], run: 'search', components: true,
     pairHeuristic: true,
+  },
+  {
+    id: 'hillclimbing', name: 'Hill climbing', factory: 'createHillClimbing', group: 'Local search', local: true,
+    summary: 'Moves to the best neighbour while it improves the score; stops at the first local minimum.',
+    optimal: false, usesHeuristic: true, negativeWeights: true, params: [], run: 'search', components: false,
+  },
+  {
+    id: 'enforcedhc', name: 'Enforced hill climbing', factory: 'createHillClimbing', group: 'Local search', local: true,
+    summary: 'When no neighbour improves, searches breadth-first from the current solution for a better one.',
+    optimal: false, usesHeuristic: true, negativeWeights: true, params: [], run: 'search', components: false,
+  },
+  {
+    id: 'stochastichc', name: 'Stochastic hill climbing', factory: 'createStochasticHillClimbing', group: 'Local search', local: true, random: true,
+    summary: 'Moves to a random neighbour among the ones that improve the score; stops at a local minimum.',
+    optimal: false, usesHeuristic: true, negativeWeights: true, params: [], run: 'search', components: false,
+  },
+  {
+    id: 'firstchoicehc', name: 'First-choice hill climbing', factory: 'createFirstChoiceHillClimbing', group: 'Local search', local: true, random: true,
+    summary: 'Checks the neighbours in random order and moves to the first better one. Fast with many neighbours.',
+    optimal: false, usesHeuristic: true, negativeWeights: true, params: [], run: 'search', components: false,
+  },
+  {
+    id: 'randomrestart', name: 'Random-restart hill climbing', factory: 'createRandomRestartHillClimbing', group: 'Local search', local: true, random: true,
+    summary: 'Climbs from the start, then from random solutions, until one has no conflicts.',
+    optimal: false, usesHeuristic: true, negativeWeights: true, run: 'search', components: false,
+    params: [{ name: 'restarts', label: 'Restarts', type: 'int', default: 20, min: 0, help: 'Climbs from a random solution after the first one.' }],
+  },
+  {
+    id: 'tabu', name: 'Tabu search', factory: 'createTabuSearch', group: 'Local search', local: true,
+    summary: 'Moves to the best neighbour that was not visited recently, even if it is worse, to escape local minima.',
+    optimal: false, usesHeuristic: true, negativeWeights: true, run: 'search', components: false,
+    params: [
+      { name: 'tenure', label: 'Tenure', type: 'int', default: 10, min: 1, help: 'Number of recent solutions that are tabu.' },
+      { name: 'maxIterations', label: 'Maximum iterations', type: 'int', default: 200, min: 1, help: 'Solutions visited before it stops.' },
+    ],
+  },
+  {
+    id: 'annealing', name: 'Simulated annealing', factory: 'createAnnealingSearch', group: 'Local search', local: true, random: true,
+    summary: 'Tries random neighbours and accepts worse ones with a probability that falls as the temperature cools.',
+    optimal: false, usesHeuristic: true, negativeWeights: true, run: 'search', components: false,
+    params: [
+      { name: 'alpha', label: 'Cooling factor', type: 'number', default: 0.95, min: 0.01, step: 0.01, help: 'The temperature is multiplied by it at each step (below 1).' },
+      { name: 'minTemp', label: 'Final temperature', type: 'number', default: 0.001, min: 0.0001, step: 0.001, help: 'It stops when the temperature, starting at 1, gets below this.' },
+    ],
   },
 ];
 

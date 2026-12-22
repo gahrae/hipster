@@ -3,7 +3,7 @@ import { type Analysis, availability } from '../analysis.ts';
 import type { GraphModel } from '../model.ts';
 import { guideLink } from '../guide.ts';
 import { formatNumber } from '../notation.ts';
-import type { RunResult, Trace } from '../trace.ts';
+import { type RunResult, type Trace, bestLocal } from '../trace.ts';
 
 export interface RunState {
   spec: string;
@@ -37,7 +37,7 @@ interface Props {
   onSpeed: (s: number) => void;
 }
 
-const GROUPS = ['Uninformed', 'Shortest path', 'Heuristic', 'Low memory', 'Anytime and incremental'] as const;
+const GROUPS = ['Uninformed', 'Shortest path', 'Heuristic', 'Low memory', 'Anytime and incremental', 'Local search'] as const;
 export const SPEEDS = [1, 2, 5, 10, 25, 100, 500];
 
 function fmt(v: number | null | undefined): string {
@@ -62,7 +62,7 @@ export function RunPanel(p: Props) {
           value={def.id}
           onChange={(e) => p.onAlgorithm((e.target as HTMLSelectElement).value)}
         >
-          {GROUPS.map((g) => (
+          {GROUPS.filter((g) => (g === 'Local search') === (p.model.queens !== undefined)).map((g) => (
             <optgroup label={g}>
               {ALGORITHMS.filter((a) => a.group === g).map((a) => {
                 const av = availability(a, p.model, p.analysis);
@@ -77,7 +77,7 @@ export function RunPanel(p: Props) {
         </select>
       </label>
       <p class="summary">
-        {def.summary} {def.optimal ? <span class="badge ok">optimal</span> : <span class="badge">not optimal</span>}
+        {def.summary} {def.local ? <span class="badge">local search</span> : def.optimal ? <span class="badge ok">optimal</span> : <span class="badge">not optimal</span>}
       </p>
       {avail.note && <p class={avail.enabled ? 'hint' : 'error'}>{avail.note}</p>}
       <p class="hint">
@@ -145,7 +145,11 @@ export function RunPanel(p: Props) {
           {result.ok && trace && (
             <>
               <p data-testid="result-summary" class={result.found ? 'found' : 'not-found'}>
-                {result.found
+                {p.model.queens
+                  ? (result.found
+                    ? <>Solved: no queens attack each other, after <strong>{result.iterations}</strong> steps.</>
+                    : <>{result.limitReached ? 'Stopped at the step limit' : 'Stopped'} without a solution: the best board has <strong>{bestLocal(trace)?.score ?? '-'}</strong> attacking pairs.</>)
+                  : result.found
                   ? <>Path found: cost <strong>{fmt(trace.solutionCost)}</strong>, {trace.solutionPath!.length - 1} {p.model.puzzle ? 'moves' : 'edges'}.</>
                   : result.limitReached
                     ? <>Stopped at the step limit ({result.iterations} steps) before reaching the goal.</>
@@ -159,7 +163,7 @@ export function RunPanel(p: Props) {
                   The replay shows the steps of the repair.
                 </p>
               )}
-              {trace.solutionPath && (
+              {trace.solutionPath && !p.model.queens && (
                 <p class="path" data-testid="result-path">
                   {p.model.puzzle ? 'The boards of the solution are shown under the puzzle.' : trace.solutionPath.join(' → ')}
                 </p>

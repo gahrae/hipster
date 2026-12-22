@@ -1,5 +1,6 @@
 import type { GridModel } from './grid.ts';
 import type { PuzzleModel } from './puzzle.ts';
+import type { QueensModel } from './queens.ts';
 
 /** Graph search problem edited in the designer. */
 
@@ -38,6 +39,8 @@ export interface GraphModel {
   grid?: GridModel;
   /** Set for a sliding puzzle: there are no nodes or edges, the boards are the states. */
   puzzle?: PuzzleModel;
+  /** Set for N-Queens (local search): there are no nodes, edges or goal state. */
+  queens?: QueensModel;
   /** Factor of the straight-line distance between positions used by D* Lite, when it isn't computed from the edges. */
   pairScale?: number;
 }

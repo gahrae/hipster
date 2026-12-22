@@ -12,9 +12,11 @@ export interface Comparison {
 
 /** Algorithms checked at first: the classic ones whose differences are easy to see. */
 const DEFAULT_IDS = ['bfs', 'dijkstra', 'astar', 'gbfs', 'bidirectional', 'idastar'];
+const DEFAULT_LOCAL_IDS = ['hillclimbing', 'enforcedhc', 'randomrestart', 'tabu', 'annealing'];
 
 export function defaultCompareIds(model: GraphModel, analysis: Analysis): string[] {
-  return ALGORITHMS.filter((a) => DEFAULT_IDS.includes(a.id) && availability(a, model, analysis).enabled).map((a) => a.id);
+  const ids = model.queens ? DEFAULT_LOCAL_IDS : DEFAULT_IDS;
+  return ALGORITHMS.filter((a) => ids.includes(a.id) && availability(a, model, analysis).enabled).map((a) => a.id);
 }
 
 export interface RowSummary {

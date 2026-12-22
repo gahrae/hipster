@@ -46,6 +46,10 @@ final class SearchRecorder {
     private Node<?, String, ?> goalNode;
     private boolean limitReached;
 
+    /**
+     * @param goal goal state, or null when the goal is any node with an estimation of 0 (local
+     *             search, where the estimation is the score to minimize)
+     */
     SearchRecorder(String goal, int limit) {
         this.goal = goal;
         this.limit = limit;
@@ -64,12 +68,19 @@ final class SearchRecorder {
             Node<?, String, ?> node = it.next();
             int id = record(node);
             steps.add(id);
-            if (node.state().equals(goal)) {
+            if (isGoal(node)) {
                 goalNode = node;
                 solutions.add(id);
                 if (!toTheEnd) break;
             }
         }
+    }
+
+    private boolean isGoal(Node<?, String, ?> node) {
+        if (goal != null) return node.state().equals(goal);
+        if (!(node instanceof HeuristicNode)) return false;
+        Object e = ((HeuristicNode<?, ?, ?, ?>) node).getEstimation();
+        return e instanceof Double && (Double) e == 0;
     }
 
     Node<?, String, ?> getGoalNode() {
@@ -99,13 +110,23 @@ final class SearchRecorder {
     }
 
     /**
-     * Records a node and the nodes of its path that were not recorded yet.
+     * Records a node and the nodes of its path that were not recorded yet (without recursion: the
+     * path of a local search is as long as the search).
      */
     private int record(Node<?, String, ?> node) {
-        Integer id = nodeIds.get(node);
-        if (id != null) return id;
+        List<Node<?, String, ?>> missing = new ArrayList<Node<?, String, ?>>();
+        Node<?, String, ?> n = node;
+        while (n != null && !nodeIds.containsKey(n)) {
+            missing.add(n);
+            n = n.previousNode();
+        }
+        for (int i = missing.size() - 1; i >= 0; i--) add(missing.get(i));
+        return nodeIds.get(node);
+    }
+
+    private void add(Node<?, String, ?> node) {
         Node<?, String, ?> previous = node.previousNode();
-        int parent = previous == null ? -1 : record(previous);
+        int parent = previous == null ? -1 : nodeIds.get(previous);
         double cost = Double.NaN;
         double estimation = Double.NaN;
         if (node instanceof CostNode) {
@@ -116,10 +137,8 @@ final class SearchRecorder {
             Object e = ((HeuristicNode<?, ?, ?, ?>) node).getEstimation();
             if (e instanceof Double) estimation = (Double) e;
         }
-        id = nodes.size();
+        nodeIds.put(node, nodes.size());
         nodes.add(new double[]{stateId(node.state()), parent, cost, estimation});
-        nodeIds.put(node, id);
-        return id;
     }
 
     /**

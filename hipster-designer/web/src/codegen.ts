@@ -4,6 +4,7 @@ import { type GridModel, formatGrid, minCost } from './grid.ts';
 import { type GraphModel } from './model.ts';
 import { formatNumber } from './notation.ts';
 import { type PuzzleModel } from './puzzle.ts';
+import { type QueensModel } from './queens.ts';
 
 export interface CodeOptions {
   packageName: string;
@@ -15,6 +16,9 @@ export interface ExpectedResult {
   found: boolean;
   path?: string[];
   cost?: number;
+  /** Local search: the best board and its score (pairs of attacking queens). */
+  board?: string;
+  score?: number;
 }
 
 export interface GeneratedFile {
@@ -69,6 +73,7 @@ function describeParams(def: AlgorithmDef, params: ParamValues): string {
 
 export function generateMain(model: GraphModel, def: AlgorithmDef, params: ParamValues, options: CodeOptions): string {
   if (model.puzzle) return generatePuzzleMain(model.puzzle, def, params, options);
+  if (model.queens) return generateQueensMain(model.queens, def, params, options);
   const { packageName, className } = options;
   const grid = model.grid;
   const heuristic = def.usesHeuristic && !def.pairHeuristic ? heuristicValues(model) : {};
@@ -327,6 +332,7 @@ const MOVES_JAVA = ['{1, 0}', '{0, 1}', '{-1, 0}', '{0, -1}', '{1, 1}', '{-1, 1}
 
 /** With puzzle, each step of the path must be a move of the puzzle instead of an edge of the graph. */
 export function generateTest(def: AlgorithmDef, options: CodeOptions, expected: ExpectedResult, puzzle = false): string {
+  if (expected.board !== undefined) return generateQueensTest(def, options, expected);
   const { packageName, className } = options;
   const node = puzzle ? PUZZLE_NODE : NODE;
   const o = [`package ${packageName};`, ''];
@@ -471,7 +477,9 @@ export function generateReadme(model: GraphModel, def: AlgorithmDef, options: Co
                                links: ProjectLinks = { designer: DESIGNER_URL }): string {
   const dir = options.packageName.replace(/\./g, '/');
   const grid = model.grid;
-  const what = model.puzzle
+  const what = model.queens
+    ? `the ${model.queens.size}-queens problem (local search)`
+    : model.puzzle
     ? `the ${model.puzzle.size * model.puzzle.size - 1}-puzzle`
     : grid
     ? `a ${grid.width} × ${grid.height} grid with ${grid.moves} moves`
@@ -504,7 +512,7 @@ export function generateReadme(model: GraphModel, def: AlgorithmDef, options: Co
   );
   if (expected) o.push('mvn test                # runs the JUnit test');
   o.push('```', '', '## Files', '');
-  o.push(`- \`src/main/java/${dir}/${options.className}.java\`: the problem (${model.puzzle ? 'the moves of the puzzle' : grid ? 'the map and the graph built from it' : 'the graph'}, the start, the goal${def.usesHeuristic ? ', the heuristic' : ''}) and \`solve()\`, which runs ${def.name}.`);
+  o.push(`- \`src/main/java/${dir}/${options.className}.java\`: the problem (${model.queens ? 'the moves and the score of the boards' : model.puzzle ? 'the moves of the puzzle' : grid ? 'the map and the graph built from it' : 'the graph'}, the start, the goal${def.usesHeuristic ? ', the heuristic' : ''}) and \`solve()\`, which runs ${def.name}.`);
   if (expected) {
     const checks = expected.found
       ? `checks that \`solve()\` finds a path from the start to the goal${def.optimal ? ' with the cost found in the designer' : ''}`
@@ -515,7 +523,9 @@ export function generateReadme(model: GraphModel, def: AlgorithmDef, options: Co
   o.push(
     '## Next steps',
     '',
-    model.puzzle
+    model.queens
+      ? '- Change `START` or `SEED`, or the score in `conflicts()`.'
+      : model.puzzle
       ? '- Change `START` or `GOAL`, or the heuristic in `distance()`.'
       : `- Change the problem in \`${grid ? 'MAP' : 'graph()'}\`, or build your own \`SearchProblem\` with \`ProblemBuilder\` for states that aren't in a graph.`,
     '- [Which algorithm should I use?](https://gahrae.github.io/hipster/algorithm-guide.html)',
@@ -711,4 +721,217 @@ function generatePuzzleMain(p: PuzzleModel, def: AlgorithmDef, params: ParamValu
     '',
   ];
   return [...header, ...o, '}', ''].join('\n');
+}
+
+const QUEENS_NODE = 'WeightedNode<Void, String, Double>';
+
+/**
+ * N-Queens with local search: the boards are strings like "1,3,0,2" (the column of each row's
+ * queen), as in QueensBoards.java, and the score is the estimation of the nodes (the cost is 0).
+ * The random numbers come from java.util.Random with the seed, like in the designer.
+ */
+function generateQueensMain(q: QueensModel, def: AlgorithmDef, params: ParamValues, options: CodeOptions): string {
+  const { packageName, className } = options;
+  const p = cleanParams(def, params);
+  const imports = new Set([
+    'es.usc.citius.hipster.algorithm.Hipster',
+    'es.usc.citius.hipster.model.function.impl.StateTransitionFunction',
+    'es.usc.citius.hipster.model.impl.WeightedNode',
+    'es.usc.citius.hipster.model.problem.ProblemBuilder',
+    'es.usc.citius.hipster.model.problem.SearchProblem',
+    'java.util.ArrayList',
+    'java.util.Iterator',
+    'java.util.List',
+  ]);
+  const o: string[] = [];
+  o.push('    /** Column of the queen of each row, from 0. */');
+  o.push(`    public static final String START = ${str(q.start.join(','))};`);
+  o.push(`    public static final int SIZE = ${q.size};`);
+  if (def.random) {
+    imports.add('java.util.Random');
+    o.push('    /** Seed of the random numbers: the same seed gives the same run. */');
+    o.push(`    public static final long SEED = ${q.seed}L;`);
+  }
+  o.push('');
+  o.push('    static int[] parse(String board) {');
+  o.push('        String[] parts = board.split(",");');
+  o.push('        int[] queens = new int[parts.length];');
+  o.push('        for (int i = 0; i < parts.length; i++) queens[i] = Integer.parseInt(parts[i]);');
+  o.push('        return queens;');
+  o.push('    }');
+  o.push('');
+  o.push('    static String format(int[] queens) {');
+  o.push('        StringBuilder sb = new StringBuilder();');
+  o.push('        for (int i = 0; i < queens.length; i++) {');
+  o.push("            if (i > 0) sb.append(',');");
+  o.push('            sb.append(queens[i]);');
+  o.push('        }');
+  o.push('        return sb.toString();');
+  o.push('    }');
+  o.push('');
+  o.push('    /** Boards where one queen moved to another column of its row. */');
+  o.push('    public static List<String> moves(String board) {');
+  o.push('        int[] queens = parse(board);');
+  o.push('        List<String> result = new ArrayList<>();');
+  o.push('        for (int row = 0; row < SIZE; row++) {');
+  o.push('            for (int col = 0; col < SIZE; col++) {');
+  o.push('                if (col == queens[row]) continue;');
+  o.push('                int[] next = queens.clone();');
+  o.push('                next[row] = col;');
+  o.push('                result.add(format(next));');
+  o.push('            }');
+  o.push('        }');
+  o.push('        return result;');
+  o.push('    }');
+  o.push('');
+  o.push('    /** Score to minimize: pairs of queens in the same column or diagonal. 0 is a solution. */');
+  o.push('    public static double conflicts(String board) {');
+  o.push('        int[] queens = parse(board);');
+  o.push('        int pairs = 0;');
+  o.push('        for (int i = 0; i < SIZE; i++) {');
+  o.push('            for (int j = i + 1; j < SIZE; j++) {');
+  o.push('                if (queens[i] == queens[j] || Math.abs(queens[i] - queens[j]) == j - i) pairs++;');
+  o.push('            }');
+  o.push('        }');
+  o.push('        return pairs;');
+  o.push('    }');
+  o.push('');
+  o.push('    /** Local search: the cost of a move is 0 and the score is the estimation of each board. */');
+  o.push(`    public static SearchProblem<Void, String, ${QUEENS_NODE}> problem(String start) {`);
+  o.push('        return ProblemBuilder.create()');
+  o.push('                .initialState(start)');
+  o.push('                .defineProblemWithoutActions()');
+  o.push('                .useTransitionFunction(new StateTransitionFunction<String>() {');
+  o.push('                    @Override');
+  o.push('                    public Iterable<String> successorsOf(String board) {');
+  o.push('                        return moves(board);');
+  o.push('                    }');
+  o.push('                })');
+  o.push('                .useCostFunction(transition -> 0d)');
+  o.push(`                .useHeuristicFunction(${className}::conflicts)`);
+  o.push('                .build();');
+  o.push('    }');
+  o.push('');
+  const body: string[] = [];
+  if (def.random) body.push('        Random random = new Random(SEED);');
+  let create: string;
+  switch (def.id) {
+    case 'hillclimbing': create = 'Hipster.createHillClimbing(problem(START), false)'; break;
+    case 'enforcedhc': create = 'Hipster.createHillClimbing(problem(START), true)'; break;
+    case 'stochastichc': create = 'Hipster.createStochasticHillClimbing(problem(START), random)'; break;
+    case 'firstchoicehc': create = 'Hipster.createFirstChoiceHillClimbing(problem(START), random)'; break;
+    case 'tabu': create = `Hipster.createTabuSearch(problem(START), ${p.tenure}, ${p.maxIterations})`; break;
+    case 'randomrestart':
+      imports.add('es.usc.citius.hipster.algorithm.localsearch.RandomRestartHillClimbing');
+      body.push('        // The first climb starts from START, the others from random boards');
+      body.push(`        RandomRestartHillClimbing.ProblemGenerator<Void, String, ${QUEENS_NODE}> generator =`);
+      body.push(`                new RandomRestartHillClimbing.ProblemGenerator<Void, String, ${QUEENS_NODE}>() {`);
+      body.push('                    private boolean first = true;');
+      body.push('');
+      body.push('                    @Override');
+      body.push(`                    public SearchProblem<Void, String, ${QUEENS_NODE}> generate() {`);
+      body.push('                        String board = first ? START : randomBoard(random);');
+      body.push('                        first = false;');
+      body.push('                        return problem(board);');
+      body.push('                    }');
+      body.push('                };');
+      create = `Hipster.createRandomRestartHillClimbing(generator, ${p.restarts})`;
+      break;
+    case 'annealing':
+      imports.add('es.usc.citius.hipster.algorithm.localsearch.AnnealingSearch');
+      body.push('        // Decided with the seeded generator so a run can be repeated: the algorithm accepts a');
+      body.push('        // neighbour when the returned value is more than Math.random(), always for 1, never for 0');
+      body.push('        AnnealingSearch.AcceptanceProbability acceptance = (oldScore, newScore, temp) -> {');
+      body.push('            double p = newScore < oldScore ? 1 : Math.exp((oldScore - newScore) / temp);');
+      body.push('            return random.nextDouble() < p ? 1d : 0d;');
+      body.push('        };');
+      body.push('        // A random neighbour');
+      body.push(`        AnnealingSearch.SuccessorFinder<Void, String, ${QUEENS_NODE}> successor = (node, expander) -> {`);
+      body.push(`            List<${QUEENS_NODE}> successors = new ArrayList<>();`);
+      body.push(`            for (${QUEENS_NODE} s : expander.expand(node)) successors.add(s);`);
+      body.push('            return successors.get(random.nextInt(successors.size()));');
+      body.push('        };');
+      create = `Hipster.createAnnealingSearch(problem(START), ${javaDouble(p.alpha as number)}, ${javaDouble(p.minTemp as number)}, acceptance, successor)`;
+      break;
+    default: throw new Error(`${def.id} is not a local search`);
+  }
+  if (def.id === 'randomrestart') {
+    o.push('    static String randomBoard(Random random) {');
+    o.push('        int[] queens = new int[SIZE];');
+    o.push('        for (int i = 0; i < SIZE; i++) queens[i] = random.nextInt(SIZE);');
+    o.push('        return format(queens);');
+    o.push('    }');
+    o.push('');
+  }
+  o.push('    /**');
+  o.push(`     * Runs ${def.name}${describeParams(def, params)} until a board has no conflicts or the`);
+  o.push('     * algorithm stops.');
+  o.push('     *');
+  o.push('     * @return the node of the best board found (the first one with the lowest score)');
+  o.push('     */');
+  o.push(`    public static ${QUEENS_NODE} solve() {`);
+  o.push(...body);
+  o.push(`        Iterator<${QUEENS_NODE}> it = ${create}.iterator();`);
+  o.push(`        ${QUEENS_NODE} best = null;`);
+  o.push('        while (it.hasNext()) {');
+  o.push(`            ${QUEENS_NODE} node = it.next();`);
+  o.push('            if (best == null || node.getEstimation() < best.getEstimation()) best = node;');
+  o.push('            if (node.getEstimation() == 0) break;');
+  o.push('        }');
+  o.push('        return best;');
+  o.push('    }');
+  o.push('');
+  o.push('    public static void main(String[] args) {');
+  o.push(`        ${QUEENS_NODE} best = solve();`);
+  o.push('        int[] queens = parse(best.state());');
+  o.push('        for (int row = 0; row < SIZE; row++) {');
+  o.push('            StringBuilder line = new StringBuilder();');
+  o.push('            for (int col = 0; col < SIZE; col++) line.append(queens[row] == col ? " Q" : " .");');
+  o.push('            System.out.println(line);');
+  o.push('        }');
+  o.push('        System.out.println("Pairs of queens attacking each other: " + conflicts(best.state()));');
+  o.push('    }');
+  const header = [
+    `package ${packageName};`,
+    '',
+    ...[...imports].filter((i) => !i.startsWith('java.')).sort().map((i) => `import ${i};`),
+    '',
+    ...[...imports].filter((i) => i.startsWith('java.')).sort().map((i) => `import ${i};`),
+    '',
+    '/**',
+    ` * ${def.name} on the ${q.size}-queens problem: place the queens so that none attacks another.`,
+    ' * Generated by the Hipster problem designer.',
+    ' */',
+    `public class ${className} {`,
+    '',
+  ];
+  return [...header, ...o, '}', ''].join('\n');
+}
+
+function generateQueensTest(def: AlgorithmDef, options: CodeOptions, expected: ExpectedResult): string {
+  const { packageName, className } = options;
+  return [
+    `package ${packageName};`,
+    '',
+    'import es.usc.citius.hipster.model.impl.WeightedNode;',
+    'import org.junit.jupiter.api.Test;',
+    '',
+    'import static org.junit.jupiter.api.Assertions.assertEquals;',
+    '',
+    '/**',
+    ` * Checks the result of ${def.name} seen in the Hipster problem designer: the best board was`,
+    ` * ${expected.board}, with ${expected.score} pairs of queens attacking each other.`,
+    def.random ? ' * The designer uses the same random numbers as java.util.Random with the same seed.' : ' * The algorithm makes no random choices, so it ends on the same board.',
+    ' */',
+    `class ${className}Test {`,
+    '',
+    '    @Test',
+    '    void reachesTheSameBoard() {',
+    `        ${QUEENS_NODE} best = ${className}.solve();`,
+    `        assertEquals(${str(expected.board!)}, best.state());`,
+    `        assertEquals(${javaDouble(expected.score ?? 0)}, ${className}.conflicts(best.state()));`,
+    '    }',
+    '}',
+    '',
+  ].join('\n');
 }
