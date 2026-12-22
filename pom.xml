@@ -272,4 +272,21 @@
             <url>https://api.bintray.com/maven/hipster4j/maven/hipster4j/;publish=1</url>
         </repository>
     </distributionManagement>
+    <profiles>
+        <!--
+          Browser-based problem designer (hipster-designer). Needs JDK 17+ and Node.js:
+          mvn install -Pdesigner
+          Without the profile the module is not built, so the rest of the project needs neither.
+        -->
+        <profile>
+            <id>designer</id>
+            <modules>
+                <module>hipster-designer</module>
+            </modules>
+            <properties>
+                <!-- The Doclava doclet used for the javadocs doesn't work on JDK 13+ -->
+                <maven.javadoc.skip>true</maven.javadoc.skip>
+            </properties>
+        </profile>
+    </profiles>
 </project>
