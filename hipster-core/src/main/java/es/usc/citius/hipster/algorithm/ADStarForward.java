@@ -95,13 +95,33 @@ public class ADStarForward<A,S,C extends Comparable<C>, N extends es.usc.citius.
     /**
      * Internal iterator that implements all the logic of the A* search
      */
+    /**
+     * A node in the open queue, with a copy of its key at the time it was inserted.
+     */
+    protected class Entry implements Comparable<Entry> {
+        final N node;
+        final es.usc.citius.hipster.model.ADStarNode.Key<C> key;
+
+        Entry(N node) {
+            this.node = node;
+            this.key = new es.usc.citius.hipster.model.ADStarNode.Key<C>(node.getKey().getFirst(), node.getKey().getSecond());
+        }
+
+        @Override
+        public int compareTo(Entry o) {
+            return key.compareTo(o.key);
+        }
+    }
+
     public class Iterator implements java.util.Iterator<N> {
         //queues used by the algorithm
         protected Map<S, N> open;
         protected Map<S, N> closed;
         protected Map<S, N> incons;
         protected Collection<Transition<A, S>> transitionsChanged;
-        protected Queue<N> queue;
+        // Entries keep a copy of the key the node had when inserted: keys change in place, so an
+        // entry whose copy differs from the node's key is outdated and skipped
+        protected Queue<Entry> queue;
         protected boolean replan;
         protected final N beginNode;
         protected final Collection<N> goalNodes;
@@ -121,7 +141,7 @@ public class ADStarForward<A,S,C extends Comparable<C>, N extends es.usc.citius.
             this.open = new HashMap<S, N>();
             this.closed = new HashMap<S, N>();
             this.incons = new HashMap<S, N>();
-            this.queue = new PriorityQueue<N>();
+            this.queue = new PriorityQueue<Entry>();
             //initialize list of visited nodes
             expander.clearVisited();
             //initialize set of changed transitions
@@ -143,8 +163,18 @@ public class ADStarForward<A,S,C extends Comparable<C>, N extends es.usc.citius.
          * @param node instance of node to add
          */
         protected void insertOpen(N node) {
+            // The key depends on g and v, which may have changed since it was computed
+            expander.updateKey(node);
             this.open.put(node.state(), node);
-            this.queue.offer(node);
+            this.queue.offer(new Entry(node));
+        }
+
+        /**
+         * The goal node with the lowest key, with the keys of the goals up to date.
+         */
+        protected N bestGoal() {
+            for (N goal : goalNodes) expander.updateKey(goal);
+            return Collections.min(goalNodes);
         }
 
         /**
@@ -155,11 +185,11 @@ public class ADStarForward<A,S,C extends Comparable<C>, N extends es.usc.citius.
          */
         protected N takePromising() {
             while (!queue.isEmpty()) {
-                N head = queue.peek();
-                if (!open.containsKey(head.state())) {
+                Entry head = queue.peek();
+                if (open.get(head.node.state()) != head.node || head.key.compareTo(head.node.getKey()) != 0) {
                     queue.poll();
                 } else {
-                    return head;
+                    return head.node;
                 }
             }
             return null;
@@ -199,9 +229,12 @@ public class ADStarForward<A,S,C extends Comparable<C>, N extends es.usc.citius.
          */
         @Override
         public boolean hasNext() {
+            if (replan) return true;
             N current = takePromising();
-            N minGoal = Collections.min(goalNodes);
-            return replan || this.open.containsKey(minGoal.state()) || minGoal.compareTo(current) >= 0 || minGoal.getV().compareTo(minGoal.getG()) < 0;
+            // Nothing left to expand: the goal is reached or can't be reached
+            if (current == null) return false;
+            N minGoal = bestGoal();
+            return this.open.containsKey(minGoal.state()) || minGoal.compareTo(current) >= 0 || minGoal.getV().compareTo(minGoal.getG()) < 0;
         }
 
         /**
@@ -214,11 +247,11 @@ public class ADStarForward<A,S,C extends Comparable<C>, N extends es.usc.citius.
 
         @Override
         public N next() {
-            //First node in OPEN retrieved, not removed
-            N current = takePromising();
-            S state = current.state();
-            N minGoal = Collections.min(goalNodes);
-            if (minGoal.compareTo(current) >= 0 || minGoal.getV().compareTo(minGoal.getG()) < 0) {
+            //First node in OPEN retrieved, not removed (a pending replan is done first)
+            N current = replan ? null : takePromising();
+            N minGoal = bestGoal();
+            if (current != null && (minGoal.compareTo(current) >= 0 || minGoal.getV().compareTo(minGoal.getG()) < 0)) {
+                S state = current.state();
                 //s removed from OPEN
                 open.remove(state);
                 //this.queue.remove(current);
@@ -259,11 +292,13 @@ public class ADStarForward<A,S,C extends Comparable<C>, N extends es.usc.citius.
                     //key is recalculated according to the new value of Epsilon
                     expander.updateKey(node);
                     //insert into the priority queue
-                    queue.offer(node);
+                    queue.offer(new Entry(node));
                 }
                 //closed = empty
                 closed.clear();
                 current = takePromising();
+                // Nothing to repair: the best goal node is the result
+                if (current == null) current = bestGoal();
             }
             return current;
         }

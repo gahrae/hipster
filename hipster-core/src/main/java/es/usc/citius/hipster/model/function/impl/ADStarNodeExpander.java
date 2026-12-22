@@ -188,26 +188,27 @@ public class ADStarNodeExpander<A, S, C extends Comparable<C>, N extends es.usc.
      * @return true if the node has changed its {@link es.usc.citius.hipster.model.impl.ADStarNodeImpl.Key}
      */
     private boolean updateInconsistent(N node, Map<Transition<A, S>, N> predecessorMap) {
-        C minValue = add.getIdentityElem();
+        // No predecessor reached yet means an infinite cost
+        C minValue = add.getMaxElem();
         N minParent = null;
-        Transition<A, S> minTransition = null;
+        A minAction = null;
         for (Map.Entry<Transition<A, S>, N> current : predecessorMap
                 .entrySet()) {
-            C value = add.apply(current.getValue().getV(), costFunction.evaluate(current.getKey()));
-            //T value = current.getValue().v.add(this.costFunction.evaluate(current.getKey()));
+            N predecessor = current.getValue();
+            // The predecessor function gives the transition (node -> predecessor); the cost is the one of
+            // (predecessor -> node), the direction of the paths
+            Transition<A, S> forward = new Transition<A, S>(predecessor.state(), current.getKey().getAction(), node.state());
+            C value = add.apply(predecessor.getV(), costFunction.evaluate(forward));
             if (value.compareTo(minValue) < 0) {
                 minValue = value;
-                minParent = current.getValue();
-                minTransition = current.getKey();
+                minParent = predecessor;
+                minAction = forward.getAction();
             }
         }
         node.setPreviousNode(minParent);
-        // node.previousNode = minParent;
         node.setG(minValue);
-        node.setState(minTransition.getState());
-        node.setAction(minTransition.getAction());
-        // node.state = minTransition;
-        node.getKey().update(node.getG(), node.getV(), heuristicFunction.estimate(minTransition.getState()), epsilon, add, scale);
+        node.setAction(minAction);
+        node.getKey().update(node.getG(), node.getV(), heuristicFunction.estimate(node.state()), epsilon, add, scale);
         return true;
     }
 
