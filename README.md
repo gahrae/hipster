@@ -1,7 +1,8 @@
 ![Hipster](src/main/doclava/custom/assets/hipster-template/assets/images/header-logo.png?raw=true)
 
-![CI](https://github.com/citiususc/hipster/actions/workflows/maven.yml/badge.svg)
-[![](https://jitpack.io/v/citiususc/hipster.svg)](https://jitpack.io/#citiususc/hipster)
+[![CI](https://github.com/gahrae/hipster/actions/workflows/maven.yml/badge.svg?branch=1.0.X)](https://github.com/gahrae/hipster/actions/workflows/maven.yml)
+[![Pages](https://github.com/gahrae/hipster/actions/workflows/pages.yml/badge.svg?branch=1.0.X)](https://github.com/gahrae/hipster/actions/workflows/pages.yml)
+[![JitPack](https://jitpack.io/v/gahrae/hipster.svg)](https://jitpack.io/#gahrae/hipster)
 
 A powerful and friendly heuristic search library implemented in Java.
 
