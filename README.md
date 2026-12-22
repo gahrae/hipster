@@ -64,57 +64,30 @@ If you don't find the algorithm or the feature you are looking for, please consi
 
 ## Getting started
 
-The easiest way to use Hipster is adding it as a dependency with your favourite dependency manager.
-Maven users can include the library using the following snippet:
-
-#### Snapshots
-
-You can use the latest (unstable) version of Hipster under development. Just add the following dependency into your pom.xml:
+This fork is published through [JitPack](https://jitpack.io/#gahrae/hipster), which builds it from the tags of
+this repository. Add the JitPack repository and the dependency to your `pom.xml`:
 
 ```xml
-<!-- Use sonatype oss public for snapshots -->
 <repositories>
   <repository>
-    <id>sonatype-oss-public</id>
-    <url>https://oss.sonatype.org/content/groups/public/</url>
-    <snapshots>
-      <enabled>true</enabled>
-    </snapshots>
+    <id>jitpack.io</id>
+    <url>https://jitpack.io</url>
   </repository>
 </repositories>
 
 <dependencies>
-  <!-- 
-    Add this dependency under your pom.xml <dependencies> section to add
-    all the dependencies of Hipster to your project. Add hipster-core
-    instead of hipster-all for basic functionality.
-  -->
+  <!-- hipster-core has the algorithms; hipster-all adds the examples and the third-party graph adapters -->
   <dependency>
-    <groupId>es.usc.citius.hipster</groupId>
-    <artifactId>hipster-all</artifactId>
-    <version>1.0.2-SNAPSHOT</version>
+    <groupId>com.github.gahrae.hipster</groupId>
+    <artifactId>hipster-core</artifactId>
+    <version>v1.1.0</version>
   </dependency>
 </dependencies>
 ```
 
-#### Releases
-
-Current stable release is v1.0.1. See the [milestones](https://github.com/citiususc/hipster/milestones) to check the current development status.
-
-```xml
-<dependencies>
-  <!--
-    Add this dependency under your pom.xml <dependencies> section to add
-    all the dependencies of Hipster to your project. Add hipster-core
-    instead of hipster-all for core functionality.
-  -->
-  <dependency>
-    <groupId>es.usc.citius.hipster</groupId>
-    <artifactId>hipster-all</artifactId>
-    <version>1.0.1</version>
-  </dependency>
-</dependencies>
-```
+With Gradle: `maven { url 'https://jitpack.io' }` in the repositories, and
+`implementation 'com.github.gahrae.hipster:hipster-core:v1.1.0'`. See the [change log](CHANGELOG.md) for what changed
+since the last release of the original project (1.0.1, `es.usc.citius.hipster:hipster-all:1.0.1` on Maven Central).
 
 #### Quick Example
 

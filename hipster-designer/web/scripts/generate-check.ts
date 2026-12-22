@@ -8,7 +8,7 @@
  *
  * Usage: node scripts/generate-check.ts  (after the Maven build compiled the runtime)
  */
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ALGORITHMS } from '../src/algorithms.ts';
@@ -68,6 +68,9 @@ for (const problem of [...EXAMPLES.map((e) => ({ id: e.id, text: e.text })), ...
     tests++;
   }
 }
-writeFileSync(join(out, 'pom.xml'), generatePom({ packageName: 'check', className: 'GeneratedCheck' }));
+// The hipster-core built by this Maven run (the version of the designer's parent), not the JitPack release
+const parentVersion = /<parent>[\s\S]*?<version>([^<]+)<\/version>/.exec(readFileSync(join(here, '../../pom.xml'), 'utf8'))![1];
+const localHipster = { groupId: 'es.usc.citius.hipster', version: parentVersion, jitpack: false };
+writeFileSync(join(out, 'pom.xml'), generatePom({ packageName: 'check', className: 'GeneratedCheck' }, localHipster));
 console.log(`Generated ${classes} classes and ${tests} tests in ${out}`);
 for (const s of skipped) console.log(`No test for ${s}`);

@@ -1,0 +1,5 @@
+# JitPack (https://jitpack.io/#gahrae/hipster) builds the tags of this repository with this JDK
+jdk:
+  - openjdk17
+install:
+  - mvn -B install -DskipTests

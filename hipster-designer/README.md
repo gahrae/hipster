@@ -121,5 +121,6 @@ Its states are the free cells, named `x,y` (column, row, from 0 at the top left)
 
 ## Generated code
 
-The Java code uses `hipster-core` 1.0.2-SNAPSHOT, which isn't published: install it with `mvn install` in a
-clone of this repository. The downloaded Maven project then runs with `mvn test`.
+The downloaded Maven project gets `hipster-core` from [JitPack](https://jitpack.io/#gahrae/hipster), at the release
+in `HIPSTER_VERSION` (`web/src/codegen.ts`), and runs with `mvn test`. The check of the generated code uses the
+`hipster-core` built by the same Maven run instead, so it tests the current code.

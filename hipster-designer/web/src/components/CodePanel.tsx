@@ -95,8 +95,8 @@ export function CodePanel({ model, algorithm, params, options, expected, blockin
             </button>
           </div>
           <p class="hint">
-            The project uses hipster-core {HIPSTER_VERSION}, which isn't on Maven Central yet: run <code>mvn install</code> in a
-            clone of the Hipster repository first. The project's README.md explains how.{!expected && ' Run the search to include the test.'}
+            The project uses hipster-core {HIPSTER_VERSION}, which Maven downloads from JitPack: run <code>mvn test</code> in
+            it. The project's README.md explains how.{!expected && ' Run the search to include the test.'}
           </p>
         </>
       )}

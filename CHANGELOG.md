@@ -1,5 +1,32 @@
 # Change Log
 
+## [1.1.0](https://github.com/gahrae/hipster/tree/v1.1.0) (2026-12-22)
+
+Released from the fork [gahrae/hipster](https://github.com/gahrae/hipster), through
+[JitPack](https://jitpack.io/#gahrae/hipster).
+
+**New algorithms:** iterative deepening DFS, uniform-cost search, greedy best-first search, weighted A*, beam search,
+stochastic, first-choice and random-restart hill climbing, tabu search, bidirectional search, ARA*, RBFS, SMA*,
+LPA*, D* Lite and fringe search.
+
+**Fixed bugs:**
+
+- DepthLimitedSearch ignored its depth limit and couldn't be used as an iterator.
+- Dijkstra used the heuristic to order its queue.
+- IDA* looped on cycles.
+- The predecessor function of directed graphs returned the successors.
+- GraphBuilder was quadratic, and an edge defined twice kept a placeholder edge.
+- Hill climbing kept moving when it couldn't improve.
+- MultiobjectiveLS forgot the first path to each state, so it returned wrong Pareto fronts.
+- AD* crashed when its queue emptied or after edge changes, and could return wrong costs after a change.
+
+**Other changes:**
+
+- The library targets Java 8 (it was Java 7) and builds with JDK 11 to 25. The javadocs use the standard doclet.
+- [Algorithm selection guide](https://gahrae.github.io/hipster/algorithm-guide.html) and
+  [problem designer](https://gahrae.github.io/hipster/designer/), which runs the algorithms in the browser and
+  generates Java code.
+
 ## [1.0.1](https://github.com/citiususc/hipster/tree/1.0.1) (2016-05-16)
 [Full Changelog](https://github.com/citiususc/hipster/compare/v1.0.0...v1.0.1)
 

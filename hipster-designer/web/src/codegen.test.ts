@@ -23,6 +23,13 @@ describe('generateMain', () => {
     expect(code).toContain('Hipster.createAStar(problem()).search(GOAL).getGoalNode();');
   });
 
+  it('gets hipster-core from JitPack', () => {
+    const pom = generateProject(model, algorithmById('astar')!, {}, options).find((f) => f.path === 'pom.xml')!.content;
+    expect(pom).toContain('<url>https://jitpack.io</url>');
+    expect(pom).toContain('<groupId>com.github.gahrae.hipster</groupId>');
+    expect(pom).toContain('<version>v1.1.0</version>');
+  });
+
   it('runs AD* with each epsilon down to 1', () => {
     const code = generateMain(model, algorithmById('adstar')!, { epsilon: 2, decrement: 0.5 }, options);
     expect(code).toContain('ADStarForward<Double, String, Double, ADStarNodeImpl<Double, String, Double>>.Iterator it = Hipster.createADStar(components()).iterator();');
@@ -83,7 +90,8 @@ describe('generateReadme', () => {
       { designer: 'https://example.org/designer/', problem: 'https://example.org/designer/#g=abc&a=astar' });
     expect(readme).toContain('# Route');
     expect(readme).toContain('[Open this problem in the designer](https://example.org/designer/#g=abc&a=astar)');
-    expect(readme).toContain('mvn install -pl hipster-core -am -DskipTests -Dmaven.javadoc.skip=true');
+    expect(readme).toContain('Maven downloads hipster-core v1.1.0 from [JitPack]');
+    expect(readme).not.toContain('mvn install');
     expect(readme).toContain('mvn compile exec:java');
     expect(readme).toContain('mvn test');
     expect(generateReadme(model, algorithmById('bfs')!, options)).not.toContain('mvn test');
