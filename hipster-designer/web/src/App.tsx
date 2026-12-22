@@ -5,11 +5,13 @@ import type { ExpectedResult } from './codegen.ts';
 import { CodePanel } from './components/CodePanel.tsx';
 import { type CanvasApi, GraphCanvas, type Overlay, type Selection } from './components/GraphCanvas.tsx';
 import { ProblemPanel } from './components/ProblemPanel.tsx';
+import { SidePanel } from './components/SidePanel.tsx';
 import { RunPanel, type RunState } from './components/RunPanel.tsx';
 import { TextEditor } from './components/TextEditor.tsx';
 import { EXAMPLES } from './examples.ts';
 import { GridCanvas, type GridTool } from './components/GridCanvas.tsx';
 import { type GridModel, emptyGrid, formatGrid, gridToGraph, randomMaze } from './grid.ts';
+import { type Layout, defaultLayout, loadLayout, movePanel, saveLayout, setCollapsed, setWidth, sideOf } from './layout.ts';
 import { type GraphModel, cloneModel, findNode, nextNodeName, placeNodes, removeNode, renameNode } from './model.ts';
 import { type Diagnostic, formatNotation, parseNotation } from './notation.ts';
 import { DEFAULT_LIMIT, type SavedState, autosave, exportJson, importFile, initialState } from './persistence.ts';
@@ -47,6 +49,7 @@ export function App() {
   const [speed, setSpeed] = useState(10);
   const [toast, setToast] = useState<string>();
   const [help, setHelp] = useState(false);
+  const [layout, setLayout] = useState<Layout>(loadLayout);
   const history = useRef<{ past: string[]; future: string[]; last: string }>({ past: [], future: [], last: initial.text });
   const typingTimer = useRef<number | undefined>(undefined);
   // Text typed in the editor and not parsed yet
@@ -165,6 +168,7 @@ export function App() {
         if (shared.algorithm && algorithmById(shared.algorithm)) {
           setAlgorithmId(shared.algorithm);
           setTab('run');
+          setLayout((l) => setCollapsed(l, 'search', false));
         }
         return;
       }
@@ -183,6 +187,11 @@ export function App() {
     const t = setTimeout(() => autosave(state), 500);
     return () => clearTimeout(t);
   }, [text, algorithmId, allParams, options, limit]);
+
+  useEffect(() => {
+    const t = setTimeout(() => saveLayout(layout), 300);
+    return () => clearTimeout(t);
+  }, [layout]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -215,6 +224,7 @@ export function App() {
     const spec = toRuntimeSpec(current.model, algorithm, params, limit);
     setPlaying(false);
     setRunning(true);
+    setLayout((l) => setCollapsed(l, 'search', false));
     const result = await runner.current.run(spec);
     setRunning(false);
     if (!result) {
@@ -309,63 +319,8 @@ export function App() {
     notify(`Imported ${file.name}`);
   };
 
-  return (
-    <div class="app">
-      <header>
-        <h1>Hipster problem designer</h1>
-        <select
-          aria-label="Examples"
-          data-testid="examples"
-          value=""
-          onChange={(e) => {
-            const value = (e.target as HTMLSelectElement).value;
-            if (value === 'new') {
-              loadText('undirected\n');
-            } else if (value === 'new-grid') {
-              loadText(formatGrid(emptyGrid(20, 12)));
-            } else {
-              const ex = EXAMPLES.find((x) => x.id === value);
-              if (ex) {
-                loadText(ex.text);
-                setAlgorithmId(ex.algorithm);
-              }
-            }
-            setRun(undefined);
-            setTimeout(() => canvas.current?.fit(), 0);
-            (e.target as HTMLSelectElement).value = '';
-          }}
-        >
-          <option value="">Examples…</option>
-          <option value="new">New empty graph</option>
-          <option value="new-grid">New empty grid</option>
-          {EXAMPLES.map((x) => <option value={x.id} title={x.description}>{x.name}</option>)}
-        </select>
-        <button type="button" onClick={undo} title="Undo (Ctrl+Z)">Undo</button>
-        <button type="button" onClick={redo} title="Redo (Ctrl+Shift+Z)">Redo</button>
-        <button type="button" onClick={() => fileInput.current?.click()} title="Import a designer export (.json), an edge list (.csv) or text">Import</button>
-        <input
-          ref={fileInput}
-          type="file"
-          accept=".json,.csv,.txt"
-          hidden
-          onChange={(e) => {
-            const f = (e.target as HTMLInputElement).files?.[0];
-            if (f) doImport(f);
-            (e.target as HTMLInputElement).value = '';
-          }}
-        />
-        <button type="button" onClick={doExport}>Export</button>
-        <button type="button" onClick={share} data-testid="share">Share link</button>
-        <span class="spacer" />
-        <a href="https://github.com/gahrae/hipster" target="_blank" rel="noopener">Hipster on GitHub</a>
-        <button type="button" onClick={() => setHelp(!help)} aria-expanded={help}>Help</button>
-      </header>
-
-      {help && <Help onClose={() => setHelp(false)} />}
-
-      <main>
-        <aside class="left">
-          <h2>Problem</h2>
+  const problemPanel = (
+    <>
           <ProblemPanel
             model={model}
             analysis={analysis}
@@ -387,9 +342,55 @@ export function App() {
           <h2>Text</h2>
           {textHasErrors && <p class="error small">The text has errors; the canvas shows the last valid graph.</p>}
           <TextEditor text={text} diagnostics={diagnostics} onChange={onTextChange} />
-        </aside>
+    </>
+  );
 
-        <section class="center">
+  const searchPanel = (
+    <>
+          <div class="tabs" role="tablist">
+            <button type="button" role="tab" aria-selected={tab === 'run'} class={tab === 'run' ? 'active' : ''} onClick={() => setTab('run')}>Run</button>
+            <button type="button" role="tab" aria-selected={tab === 'code'} class={tab === 'code' ? 'active' : ''} onClick={() => setTab('code')} data-testid="code-tab">Java code</button>
+          </div>
+          {tab === 'run' ? (
+            <RunPanel
+              model={model}
+              analysis={analysis}
+              algorithm={algorithm}
+              params={params}
+              limit={limit}
+              running={running}
+              textHasErrors={textHasErrors}
+              run={run}
+              stale={stale}
+              position={position}
+              playing={playing}
+              speed={speed}
+              onAlgorithm={setAlgorithmId}
+              onParams={(p) => setAllParams({ ...allParams, [algorithm.id]: p })}
+              onLimit={(n) => setLimit(n || DEFAULT_LIMIT)}
+              onRun={startRun}
+              onCancel={() => runner.current.cancel()}
+              onPosition={(p) => { setPlaying(false); setPosition(p); }}
+              onPlay={setPlaying}
+              onSpeed={setSpeed}
+            />
+          ) : (
+            <CodePanel
+              model={model}
+              algorithm={algorithm}
+              params={params}
+              options={options}
+              expected={expected}
+              blocking={analysis.blocking}
+              links={{ designer: location.href.replace(/#.*$/, ''), problem: location.href.replace(/#.*$/, '') + makeFragment(text, algorithmId) }}
+              onOptions={setOptions}
+            />
+          )}
+    </>
+  );
+
+  const centerSection = (
+        <section class="center" key="canvas">
           {model.grid ? (
             <>
               <div class="toolbar" role="toolbar" aria-label="Grid tools">
@@ -499,55 +500,90 @@ export function App() {
           </>
           )}
         </section>
+  );
 
-        <aside class="right">
-          <div class="tabs" role="tablist">
-            <button type="button" role="tab" aria-selected={tab === 'run'} class={tab === 'run' ? 'active' : ''} onClick={() => setTab('run')}>Run</button>
-            <button type="button" role="tab" aria-selected={tab === 'code'} class={tab === 'code' ? 'active' : ''} onClick={() => setTab('code')} data-testid="code-tab">Java code</button>
-          </div>
-          {tab === 'run' ? (
-            <RunPanel
-              model={model}
-              analysis={analysis}
-              algorithm={algorithm}
-              params={params}
-              limit={limit}
-              running={running}
-              textHasErrors={textHasErrors}
-              run={run}
-              stale={stale}
-              position={position}
-              playing={playing}
-              speed={speed}
-              onAlgorithm={setAlgorithmId}
-              onParams={(p) => setAllParams({ ...allParams, [algorithm.id]: p })}
-              onLimit={(n) => setLimit(n || DEFAULT_LIMIT)}
-              onRun={startRun}
-              onCancel={() => runner.current.cancel()}
-              onPosition={(p) => { setPlaying(false); setPosition(p); }}
-              onPlay={setPlaying}
-              onSpeed={setSpeed}
-            />
-          ) : (
-            <CodePanel
-              model={model}
-              algorithm={algorithm}
-              params={params}
-              options={options}
-              expected={expected}
-              blocking={analysis.blocking}
-              links={{ designer: location.href.replace(/#.*$/, ''), problem: location.href.replace(/#.*$/, '') + makeFragment(text, algorithmId) }}
-              onOptions={setOptions}
-            />
-          )}
-        </aside>
+  return (
+    <div class="app">
+      <header>
+        <h1>Hipster problem designer</h1>
+        <select
+          aria-label="Examples"
+          data-testid="examples"
+          value=""
+          onChange={(e) => {
+            const value = (e.target as HTMLSelectElement).value;
+            if (value === 'new') {
+              loadText('undirected\n');
+            } else if (value === 'new-grid') {
+              loadText(formatGrid(emptyGrid(20, 12)));
+            } else {
+              const ex = EXAMPLES.find((x) => x.id === value);
+              if (ex) {
+                loadText(ex.text);
+                setAlgorithmId(ex.algorithm);
+              }
+            }
+            setRun(undefined);
+            setTimeout(() => canvas.current?.fit(), 0);
+            (e.target as HTMLSelectElement).value = '';
+          }}
+        >
+          <option value="">Examples…</option>
+          <option value="new">New empty graph</option>
+          <option value="new-grid">New empty grid</option>
+          {EXAMPLES.map((x) => <option value={x.id} title={x.description}>{x.name}</option>)}
+        </select>
+        <button type="button" onClick={undo} title="Undo (Ctrl+Z)">Undo</button>
+        <button type="button" onClick={redo} title="Redo (Ctrl+Shift+Z)">Redo</button>
+        <button type="button" onClick={() => fileInput.current?.click()} title="Import a designer export (.json), an edge list (.csv) or text">Import</button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".json,.csv,.txt"
+          hidden
+          onChange={(e) => {
+            const f = (e.target as HTMLInputElement).files?.[0];
+            if (f) doImport(f);
+            (e.target as HTMLInputElement).value = '';
+          }}
+        />
+        <button type="button" onClick={doExport}>Export</button>
+        <button type="button" onClick={share} data-testid="share">Share link</button>
+        <span class="spacer" />
+        <a href="https://github.com/gahrae/hipster" target="_blank" rel="noopener">Hipster on GitHub</a>
+        <button type="button" onClick={() => setHelp(!help)} aria-expanded={help}>Help</button>
+      </header>
+
+      {help && <Help onClose={() => setHelp(false)} onResetLayout={() => setLayout(defaultLayout())} />}
+
+      <main>
+        {layout.order.map((slot, i) => {
+          if (slot === 'canvas') return centerSection;
+          return (
+            <SidePanel
+              key={slot}
+              id={slot}
+              title={slot === 'problem' ? 'Problem' : 'Search'}
+              side={sideOf(layout, slot)}
+              width={layout.widths[slot]}
+              collapsed={layout.collapsed[slot]}
+              canMoveLeft={i > 0}
+              canMoveRight={i < layout.order.length - 1}
+              onMove={(d) => setLayout(movePanel(layout, slot, d))}
+              onCollapse={(c) => setLayout(setCollapsed(layout, slot, c))}
+              onWidth={(w) => setLayout(setWidth(layout, slot, w))}
+            >
+              {slot === 'problem' ? problemPanel : searchPanel}
+            </SidePanel>
+          );
+        })}
       </main>
       {toast && <div class="toast" role="status">{toast}</div>}
     </div>
   );
 }
 
-function Help({ onClose }: { onClose: () => void }) {
+function Help({ onClose, onResetLayout }: { onClose: () => void; onResetLayout: () => void }) {
   return (
     <div class="help" role="dialog" aria-label="Help">
       <button type="button" class="close" onClick={onClose} aria-label="Close help">×</button>
@@ -565,6 +601,12 @@ function Help({ onClose }: { onClose: () => void }) {
         <li>Drag states to move them. Delete or Backspace removes the selection.</li>
         <li>Ctrl+Z and Ctrl+Shift+Z: undo and redo.</li>
       </ul>
+      <h3>Panels</h3>
+      <ul>
+        <li>← and → move a panel to the other side of the canvas or past the other panel; « or » hides it. Click a hidden panel to show it.</li>
+        <li>Drag the inner edge of a panel to resize it (or focus it and use the arrow keys).</li>
+      </ul>
+      <p><button type="button" onClick={onResetLayout}>Reset layout</button></p>
       <h3>Grids</h3>
       <ul>
         <li>Choose Problem: grid (or New empty grid in Examples). Each free cell is a state.</li>

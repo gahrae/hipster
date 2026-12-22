@@ -21,6 +21,7 @@ code and a JUnit test. It is published at https://gahrae.github.io/hipster/desig
 - **Algorithm guide**: "Help me choose" opens the [algorithm guide](https://gahrae.github.io/hipster/algorithm-guide.html)
   with the answers the page can tell from the problem (costs, heuristic); the guide's recommendations and its table
   of algorithms open the page with that algorithm selected (`#a=astar`).
+- **Layout**: the Problem and Search panels can be moved to either side of the canvas, resized and hidden.
 - Undo and redo, autosave in the browser, export and import (JSON, CSV edge lists, text), links that contain
   the problem, and examples.
 

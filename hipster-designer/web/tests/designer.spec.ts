@@ -227,3 +227,33 @@ test.describe('algorithm guide', () => {
     await expect(row.getByRole('link', { name: 'Open' })).toHaveAttribute('href', 'https://gahrae.github.io/hipster/designer/#a=gbfs');
   });
 });
+
+test('moves, resizes and hides the side panels', async ({ page }) => {
+  const canvasWidth = async () => (await page.getByTestId('canvas').boundingBox())!.width;
+  const before = await canvasWidth();
+  await page.getByRole('button', { name: 'Hide the Problem panel' }).click();
+  await expect(page.getByRole('button', { name: 'Show the Problem panel' })).toBeVisible();
+  expect(await canvasWidth()).toBeGreaterThan(before + 250);
+
+  // The Search panel goes to the left of the canvas
+  await page.getByRole('button', { name: 'Move the Search panel left' }).click();
+  const slots = page.locator('main > *');
+  await expect(slots.nth(0)).toHaveAttribute('data-panel', 'problem');
+  await expect(slots.nth(1)).toHaveAttribute('data-panel', 'search');
+  await expect(slots.nth(2)).toHaveClass(/center/);
+
+  const separator = page.getByRole('separator', { name: 'Resize the Search panel' });
+  await separator.focus();
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect(separator).toHaveAttribute('aria-valuenow', '420');
+
+  // The layout is kept
+  await page.waitForFunction(() => localStorage.getItem('hipster-designer:layout')?.includes('420'));
+  await page.reload();
+  await expect(slots.nth(1)).toHaveAttribute('data-panel', 'search');
+  await expect(page.getByRole('button', { name: 'Show the Problem panel' })).toBeVisible();
+  await page.getByRole('button', { name: 'Show the Problem panel' }).click();
+  await expect(page.getByRole('button', { name: 'Hide the Problem panel' })).toBeVisible();
+  await page.getByTestId('run').click();
+  await expect(page.getByTestId('result-summary')).toContainText('Path found: cost 418');
+});

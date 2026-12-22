@@ -206,6 +206,13 @@ export function GraphCanvas(props: Props) {
     if (wasEmpty && model.nodes.length > 1) fitView(cy);
   }, [props.model, props.heuristic]);
 
+  // The canvas changes size when a side panel is resized, moved or hidden
+  useEffect(() => {
+    const observer = new ResizeObserver(() => cyRef.current?.resize());
+    observer.observe(container.current!);
+    return () => observer.disconnect();
+  }, []);
+
   // Selection
   useEffect(() => {
     const cy = cyRef.current!;
