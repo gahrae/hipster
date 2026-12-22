@@ -168,6 +168,14 @@ Total number of iterations: 6
 But that's not all. Hipster comes with different problem examples
 that illustrate how Hipster can be used to solve a [wide variety of problems](https://github.com/citiususc/hipster/tree/0c0ec9cb5087fede9930a6efbd5126afd69896ac/hipster-examples/src/main/java/es/usc/citius/hipster/examples) (not only graph search).
 
+#### Building from source
+
+Hipster runs on Java 8 or later. Building it needs JDK 11 or later (CI builds with JDK 11, 17, 21 and 25):
+
+```
+mvn install
+```
+
 #### Maze visualizer
 
 The examples include a small Swing application that shows step by step how the algorithms explore a maze.

@@ -28,6 +28,8 @@
 
     <properties>
         <hipster.root.dir>${project.basedir}/..</hipster.root.dir>
+        <!-- No classes of its own: the jar bundles the other modules -->
+        <maven.javadoc.skip>true</maven.javadoc.skip>
     </properties>
 
     <dependencies>

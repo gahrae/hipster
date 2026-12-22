@@ -56,8 +56,8 @@ The page (`web/`) is TypeScript with Preact, Cytoscape.js (canvas) and CodeMirro
 
 ## Building
 
-The module is only built with the `designer` Maven profile, so the rest of Hipster needs neither a recent JDK
-nor Node.js. It needs **JDK 17 or later** (for TeaVM) and **Node.js 22.18 or later** with npm.
+The module is only built with the `designer` Maven profile, so the rest of Hipster (JDK 11 or later) doesn't need
+Node.js. It needs **JDK 17 or later** (for TeaVM) and **Node.js 22.18 or later** with npm.
 
 ```
 mvn install -Pdesigner

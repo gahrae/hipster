@@ -4,6 +4,8 @@
     
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- Java version of the library: builds with JDK 11 or newer -->
+        <maven.compiler.release>8</maven.compiler.release>
         <!-- Point to the root dir to locate custom templates for javadoc -->
         <hipster.root.dir>${project.basedir}</hipster.root.dir>
         <!-- Site config -->
@@ -118,27 +120,14 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-javadoc-plugin</artifactId>
-                    <version>3.2.0</version>
+                    <version>3.11.2</version>
                     <configuration>
                         <encoding>UTF-8</encoding>
                         <docencoding>UTF-8</docencoding>
                         <charset>UTF-8</charset>
-                        <!-- Doclava specific configuration -->
-                        <docletArtifact>
-                            <groupId>com.google.doclava</groupId>
-                            <artifactId>doclava</artifactId>
-                            <version>1.0.6</version>
-                        </docletArtifact>
-                        <doclet>com.google.doclava.Doclava</doclet>
-                        <bootclasspath>${sun.boot.class.path}</bootclasspath>
-                        <additionalparam>
-                            -federate JDK http://download.oracle.com/javase/6/docs/api/index.html?
-                            -federationxml JDK http://doclava.googlecode.com/svn/static/api/openjdk-6.xml
-                            -hdf project.name "${project.name}"
-                            -templatedir ${hipster.root.dir}/src/main/doclava/custom/assets/hipster-template/
-                            -d ${project.build.directory}/apidocs
-                        </additionalparam>
-                        <useStandardDocletOptions>false</useStandardDocletOptions>
+                        <!-- The comments predate doclint: report nothing rather than fail the build -->
+                        <doclint>none</doclint>
+                        <quiet>true</quiet>
                         <additionalJOption>-J-Xmx1024m</additionalJOption>
                         <docfilessubdirs>true</docfilessubdirs>
                     </configuration>
@@ -158,7 +147,7 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-assembly-plugin</artifactId>
-                    <version>2.4</version>
+                    <version>3.7.1</version>
                 </plugin>
             </plugins>
         </pluginManagement>
@@ -167,7 +156,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
-                <version>2.4</version>
+                <version>3.4.2</version>
                 <configuration>
                     <archive>
                         <manifest>
@@ -179,17 +168,24 @@
 
             <plugin>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.3</version>
+                <version>3.14.0</version>
                 <configuration>
-                    <source>1.7</source>
-                    <target>1.7</target>
+                    <compilerArgs>
+                        <!-- Newer JDKs warn that release 8 is obsolete; it is still supported -->
+                        <arg>-Xlint:-options</arg>
+                    </compilerArgs>
                 </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.3</version>
             </plugin>
 
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-source-plugin</artifactId>
-                <version>2.2.1</version>
+                <version>3.3.1</version>
                 <executions>
                     <execution>
                         <id>attach-sources</id>
@@ -205,7 +201,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-javadoc-plugin</artifactId>
-                <version>3.2.0</version>
+                <version>3.11.2</version>
                 <executions>
                     <execution>
                         <id>attach-javadocs</id>
@@ -226,7 +222,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-release-plugin</artifactId>
-                <version>2.5</version>
+                <version>3.1.1</version>
             </plugin>
 
 
@@ -236,17 +232,11 @@
                 <artifactId>maven-site-plugin</artifactId>
             </plugin>
 
-            <plugin>
-                <groupId>org.eluder.coveralls</groupId>
-                <artifactId>coveralls-maven-plugin</artifactId>
-                <version>3.1.0</version>
-            </plugin>
-
             <!-- Plugin to generate reports of test coverage -->
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
-                <version>0.8.5</version>
+                <version>0.8.14</version>
                 <executions>
                     <execution>
                         <goals>
@@ -283,10 +273,6 @@
             <modules>
                 <module>hipster-designer</module>
             </modules>
-            <properties>
-                <!-- The Doclava doclet used for the javadocs doesn't work on JDK 13+ -->
-                <maven.javadoc.skip>true</maven.javadoc.skip>
-            </properties>
         </profile>
     </profiles>
 </project>

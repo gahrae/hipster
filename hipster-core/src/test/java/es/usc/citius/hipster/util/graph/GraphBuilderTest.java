@@ -69,7 +69,6 @@ public class GraphBuilderTest {
     public void testEdges() {
         Set<Double> expectedValues = new HashSet<Double>(Arrays.asList(4d, 2d, 5d, 10d, 3d, 11d, 4d));
         Set<Double> valuesGraph1 = new HashSet<Double>();
-        Set<Double> valuesGraph2 = new HashSet<Double>();
         int countEdges1 = 0;
         int countEdges2 = 0;
         for(GraphEdge<String,Double> edge : testGraph.edges()){
@@ -77,8 +76,8 @@ public class GraphBuilderTest {
             countEdges1++;
         }
 
+        // testGraph2 has no edge values (its edges hold placeholder objects): only count them
         for(GraphEdge<String,Double> edge : testGraph2.edges()){
-            valuesGraph2.add(edge.getEdgeValue());
             countEdges2++;
         }
 
