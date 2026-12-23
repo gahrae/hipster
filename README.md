@@ -133,7 +133,7 @@ With Gradle: `maven { url 'https://jitpack.io' }` in the repositories, and
 Let's solve the graph used in [this Wikipedia article](http://en.wikipedia.org/wiki/Shortest_path_problem)
 about Shortest paths.
 
-![DirectedGraph](http://upload.wikimedia.org/wikipedia/commons/thumb/3/3b/Shortest_path_with_direct_weights.svg/512px-Shortest_path_with_direct_weights.svg.png)
+![DirectedGraph](https://upload.wikimedia.org/wikipedia/commons/3/3b/Shortest_path_with_direct_weights.svg)
 
 Although Hipster is graph agnostic, we include some useful classes to create a graph or a
 directed graph and the search problem. We create a graph using the GraphBuilder class and then
