@@ -487,6 +487,58 @@ var Guide = (function () {
       link: 'https://en.wikipedia.org/wiki/Simulated_annealing',
       code: code(LOCAL, printLocal('Hipster.createAnnealingSearch(problem, null, null, null, null) // null: default cooling schedule'))
     },
+    dfbnb: {
+      name: 'Depth-First Branch and Bound (DFBnB)',
+      factory: 'createDepthFirstBranchAndBound',
+      summary: 'Depth-first search that remembers the best solution so far and prunes every path whose cost plus estimate reaches it. Returns better and better solutions until the best one.',
+      optimal: 'Yes, if the estimate never overestimates', heuristic: 'Yes (a lower bound; 0 works)', memory: 'Low: the current path and its children',
+      link: 'https://en.wikipedia.org/wiki/Branch_and_bound',
+      code: code(PROBLEM_H, [
+        '// true: skip states already reached more cheaply (use false for a pure tree, like partial tours)',
+        'DepthFirstBranchAndBound<Double, String, Double, WeightedNode<Double, String, Double>> dfbnb =',
+        '        Hipster.createDepthFirstBranchAndBound(problem, "Z", true);',
+        'WeightedNode<Double, String, Double> best = dfbnb.solve(); // or iterate it and stop when out of time',
+        'System.out.println(Algorithm.recoverStatePath(best) + ", cost " + best.getCost());'])
+    },
+    ksp: {
+      name: 'K shortest paths (Yen)',
+      factory: 'createKShortestPaths',
+      summary: 'The k cheapest paths without loops from the start to the goal, cheapest first: alternative routes.',
+      optimal: 'Yes: the k best paths, in order', heuristic: 'Optional', memory: 'High: a search per deviation',
+      link: 'https://en.wikipedia.org/wiki/Yen%27s_algorithm',
+      code: code(COMPONENTS_H, [
+        'KShortestPaths<Double, String, Double>.Iterator it = Hipster.createKShortestPaths(components, 3).iterator();',
+        'while (it.hasNext()) {',
+        '    WeightedNode<Double, String, Double> path = it.next(); // the next cheapest path',
+        '    System.out.println(Algorithm.recoverStatePath(path) + ", cost " + path.getCost());',
+        '}'])
+    },
+    lrtastar: {
+      name: 'LRTA* (Learning Real-Time A*)',
+      factory: 'createLRTAStar',
+      summary: 'An agent that must act at once: it looks one step ahead, moves to the best neighbour and raises the estimate of the state it leaves. Repeated trials converge to an optimal path.',
+      optimal: 'After enough trials, if the estimate never overestimates', heuristic: 'Yes (0 works, slowly)', memory: 'The learned estimates of the states visited',
+      link: 'https://en.wikipedia.org/wiki/Learning_Real-Time_A*',
+      code: code(COMPONENTS_H, [
+        'LRTAStar<Double, String, Double>.Iterator it = Hipster.createLRTAStar(components, 20).iterator(); // up to 20 trials',
+        'WeightedNode<Double, String, Double> position = null;',
+        'while (it.hasNext()) {',
+        '    position = it.next(); // the agent\'s move; a trial ends at the goal',
+        '}',
+        'System.out.println("Converged: " + it.hasConverged() + ", last trip " + Algorithm.recoverStatePath(position));'])
+    },
+    cbs: {
+      name: 'Conflict-Based Search (CBS)',
+      factory: 'createConflictBasedSearch',
+      summary: 'Multi-agent path finding: plans each agent alone, finds the first collision, and branches on a constraint for one agent or the other. Minimises the sum of the agents\' costs.',
+      optimal: 'Yes (sum of costs)', heuristic: 'Not used (each agent uses A* with its own distances)', memory: 'A tree of constraints, a path per agent in each node',
+      link: 'https://en.wikipedia.org/wiki/Multi-agent_pathfinding',
+      code: [
+        '// moves: the cells an agent can step to from a cell (waiting is added by CBS); see AgentGrid',
+        'ConflictBasedSearch<String> cbs = Hipster.createConflictBasedSearch(starts, goals, moves);',
+        'ConflictBasedSearch<String>.TreeNode solution = cbs.solve(); // null if there is none',
+        'System.out.println(solution.getPaths() + ", sum of costs " + solution.getCost());'].join('\n')
+    },
     multiobjective: {
       name: 'Multiobjective LS',
       factory: 'createMultiobjectiveLS',
@@ -507,6 +559,9 @@ var Guide = (function () {
       options: [
         {value: 'path', label: 'A sequence of steps from a start to a goal', example: 'A route on a map, the moves that solve a puzzle, a path through a maze'},
         {value: 'solution', label: 'A good final solution; the steps to reach it don’t matter', example: 'Placing 8 queens on a chessboard, a timetable, a configuration'},
+        {value: 'constraint', label: 'Values that satisfy a set of constraints', example: 'Sudoku, map colouring, timetables with hard rules (a constraint satisfaction problem)'},
+        {value: 'optimise', label: 'The best complete solution, built one choice at a time', example: 'The shortest tour of a set of cities, the cheapest schedule, a knapsack'},
+        {value: 'agents', label: 'Paths for several agents that must not collide', example: 'Warehouse robots, units in a game, trains on a network'},
         {value: 'multi', label: 'Routes that balance several costs at once', example: 'The fastest, the shortest and the cheapest routes, and the trade-offs between them'}
       ]
     },
@@ -517,7 +572,8 @@ var Guide = (function () {
       options: [
         {value: 'static', label: 'No, it stays the same', example: 'Solving a puzzle, a route on a fixed map'},
         {value: 'costs', label: 'Yes: costs or obstacles change, and I plan again from the same start', example: 'Traffic changes the travel times; a road closes'},
-        {value: 'agent', label: 'Yes: something moves along the plan and discovers changes on the way', example: 'A robot or game character that finds obstacles as it goes'}
+        {value: 'agent', label: 'Yes: something moves along the plan and discovers changes on the way', example: 'A robot or game character that finds obstacles as it goes'},
+        {value: 'realtime', label: 'An agent must move before it has a full plan, and makes the trip again and again', example: 'A game character with a few milliseconds per move, a robot that repeats a delivery'}
       ]
     },
     {
@@ -541,8 +597,36 @@ var Guide = (function () {
       ]
     },
     {
+      id: 'alternatives',
+      when: function (a) { return a.goal === 'path' && a.changes === 'static' && a.costs !== 'negative' && a.quality === 'optimal'; },
+      text: 'Do you need only the cheapest path, or alternatives too?',
+      options: [
+        {value: 'one', label: 'Only the cheapest path', example: 'Most route planning'},
+        {value: 'several', label: 'The few cheapest paths, to choose from', example: 'Alternative routes to show a user, backup routes, paths that avoid sharing a bottleneck'}
+      ]
+    },
+    {
+      id: 'exact',
+      when: function (a) { return a.goal === 'optimise'; },
+      text: 'Must the solution be the best one, proven?',
+      options: [
+        {value: 'yes', label: 'Yes: the optimum, even if it takes longer', example: 'A tour of 10-20 cities, a small schedule, a puzzle with costs'},
+        {value: 'no', label: 'No: a very good solution, for a problem too large to solve exactly', example: 'Hundreds of cities, large timetables'}
+      ]
+    },
+    {
+      id: 'complete',
+      when: function (a) { return a.goal === 'constraint'; },
+      text: 'Must the search be able to prove that there is no solution?',
+      help: 'A systematic search (backtracking) tries every partial assignment, so it can say “impossible”. Local search on complete assignments is often faster on large problems, but it can’t.',
+      options: [
+        {value: 'yes', label: 'Yes, or the problem is small to medium', example: 'Sudoku, map colouring, puzzles, configuration'},
+        {value: 'no', label: 'No: it is large and has many solutions; finding one fast is what matters', example: 'N-Queens with a million queens, large timetables'}
+      ]
+    },
+    {
       id: 'heuristic',
-      when: function (a) { return a.goal === 'path' && a.costs !== 'negative'; },
+      when: function (a) { return (a.goal === 'path' && a.costs !== 'negative') || (a.goal === 'optimise' && a.exact === 'yes'); },
       text: 'Can you estimate the remaining cost from any state to the goal?',
       help: 'This estimate is called a heuristic. It guides the search towards the goal, so a good one saves a lot of work.',
       options: [
@@ -657,6 +741,60 @@ var Guide = (function () {
       return r;
     }
 
+    if (a.goal === 'agents') {
+      pick('cbs');
+      why('Several agents need paths that never put two of them in the same cell at the same time, nor swap places. Conflict-Based Search plans each agent alone with A*, finds the first collision, and tries both ways of avoiding it (one agent or the other gets a constraint).');
+      why('It finds the plan with the lowest sum of the agents’ costs, and is usually far faster than searching the joint state of all the agents.');
+      careful('Agents that block each other in narrow corridors can make the constraint tree very large: give it a time budget.');
+      careful('For 2 or 3 agents, A* on the joint state (JointProblem in the mapf package) is simple and also optimal.');
+      alt('astar', 'on the joint state of all the agents (JointProblem), for 2 or 3 agents');
+      return r;
+    }
+
+    if (a.goal === 'constraint') {
+      if (a.complete === 'no') {
+        pick('randomrestart');
+        why('The problem is large and has many solutions, so local search on complete assignments finds one fast: the score is the number of violated constraints (min-conflicts), and restarts escape the traps.');
+        careful('It can’t tell you that there is no solution: it just stops without one.');
+        alt('annealing', 'escapes traps without restarting');
+        alt('dfs', 'systematic backtracking, if you need to know that no solution exists');
+        return r;
+      }
+      pick('dfs');
+      why('A constraint satisfaction problem is a search over partial assignments: each step gives a value to one more variable, consistent with the constraints. Depth-First Search on it is backtracking, the classic complete method.');
+      why('Every solution is at the same depth (all variables assigned), so there is nothing to gain from breadth-first or cost-based searches.');
+      careful('Make the successor function smart, it matters more than the algorithm: give the next value to the variable with the fewest values left (MRV), and skip values that leave another variable without values (forward checking). The Sudoku example does both.');
+      alt('dfbnb', 'if solutions also have a cost to minimise');
+      alt('randomrestart', 'local search (min-conflicts) on large problems with many solutions');
+      return r;
+    }
+
+    if (a.goal === 'optimise') {
+      if (a.exact === 'no') {
+        pick('annealing');
+        why('The problem is too large to solve exactly, so local search improves a complete solution with small changes (for a tour, reversing a part of it: 2-opt) and returns the best one it sees.');
+        why('Simulated Annealing accepts some worse solutions at first, so it doesn’t stop at the first trap.');
+        careful('Use the cost of the solution as the score (the estimate of the node), and keep the best node the search returns.');
+        alt('tabu', 'if checking all the neighbours is affordable');
+        alt('randomrestart', 'if random solutions are cheap to create');
+        return r;
+      }
+      pick('dfbnb');
+      why('Each complete solution is built one choice at a time, all at the same depth, and you need the best. Depth-First Branch and Bound dives to a first solution, then prunes every partial solution whose cost plus estimate can’t beat the best so far.');
+      why('It only keeps the current path in memory, and it returns better and better solutions, so it can also stop early with a good one.');
+      if (a.heuristic === 'admissible') {
+        why('Your lower bound makes the pruning effective (for a tour, the weight of a minimum spanning tree of the cities left).');
+      } else if (a.heuristic === 'rough') {
+        careful('With an estimate that may overestimate, it may prune the best solution. Use a lower bound, or 0.');
+      } else {
+        careful('Without a lower bound it can only prune on the cost so far, which explores much more: even a weak bound helps a lot.');
+      }
+      careful('Partial solutions usually form a tree (a state is never reached twice): pass false to skip the check for revisited states.');
+      alt('astar', 'often expands fewer states, if they fit in memory');
+      alt('annealing', 'local search, if the problem turns out to be too large');
+      return r;
+    }
+
     if (a.goal === 'solution') {
       careful('Local search returns a good solution, not a path, and it may not find the best one. Give it a goal test (for example “score is 0”) so it stops as soon as it finds a solution.');
       if (a.traps === 'no') {
@@ -715,6 +853,17 @@ var Guide = (function () {
       return r;
     }
 
+    if (a.changes === 'realtime') {
+      pick('lrtastar');
+      why('The agent must move before it has a full plan. LRTA* looks only one step ahead, moves to the neighbour with the lowest cost plus estimate, and raises the estimate of the state it leaves when it was too optimistic.');
+      why('It learns: when the trip is made again, the learned estimates guide it better, and after enough trials it follows a cheapest path.');
+      if (a.heuristic === 'none') careful('Without an estimate it starts by wandering; even a rough lower bound helps a lot.');
+      if (a.heuristic === 'rough') careful('An estimate that overestimates can keep it from converging to the cheapest path.');
+      careful('It needs SearchComponents with the goal (GraphSearchProblem … components() does it for a graph).');
+      alt('dstarlite', 'if the agent can afford a full plan, and repairs it when it discovers changes');
+      return r;
+    }
+
     if (a.changes === 'costs' || a.changes === 'agent') {
       if (a.changes === 'costs') {
         pick('lpa');
@@ -765,6 +914,15 @@ var Guide = (function () {
       quality = 'optimal';
     }
 
+    if (quality === 'optimal' && a.alternatives === 'several') {
+      pick('ksp');
+      why('You want the few cheapest paths, not just one. Yen’s algorithm finds the cheapest, then each next path as the cheapest deviation from the ones found, without loops.');
+      if (h === 'admissible') why('Your estimate guides each of its searches like A*.');
+      careful('It needs SearchComponents with the goal; each path costs a few searches, so keep k small.');
+      alt(h === 'admissible' ? 'astar' : 'dijkstra', 'if only the cheapest path matters after all');
+      return r;
+    }
+
     if (quality === 'optimal') {
       if (h === 'admissible') {
         if (a.memory === 'plenty') {
@@ -787,6 +945,7 @@ var Guide = (function () {
           careful('It explores some states many times, and gets slow where many paths lead to the same state (like grids).');
           alt('sma', 'uses a fixed amount of memory that you choose, to repeat less work');
           alt('idastar', 'simplest, best when step costs take few different values');
+          alt('dfbnb', 'when every solution has about the same depth (like tours or schedules)');
         }
         return r;
       }
@@ -915,7 +1074,8 @@ if (typeof module !== 'undefined') {
     bidirectional: 'bidirectional', astar: 'astar', fringe: 'fringe', idastar: 'idastar', rbfs: 'rbfs', sma: 'smastar',
     greedy: 'gbfs', weighted: 'wastar', beam: 'beam', arastar: 'arastar', adstar: 'adstar', lpa: 'lpastar', dstarlite: 'dstarlite',
     hillclimbing: 'hillclimbing', enforced: 'enforcedhc', stochastic: 'stochastichc', firstchoice: 'firstchoicehc',
-    randomrestart: 'randomrestart', tabu: 'tabu', annealing: 'annealing', multiobjective: 'multiobjective'
+    randomrestart: 'randomrestart', tabu: 'tabu', annealing: 'annealing', multiobjective: 'multiobjective',
+    dfbnb: 'dfbnb', ksp: 'ksp', lrtastar: 'lrtastar', cbs: 'cbs'
   };
   var DESIGNER = window.location.protocol === 'file:' ? 'https://gahrae.github.io/hipster/designer/' : 'designer/';
 

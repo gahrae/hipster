@@ -1,4 +1,4 @@
-import { ALGORITHMS } from './algorithms.ts';
+import { ALGORITHMS, algorithmById } from './algorithms.ts';
 import { type Analysis, availability } from './analysis.ts';
 import type { RunState } from './components/RunPanel.tsx';
 import type { GraphModel } from './model.ts';
@@ -13,9 +13,17 @@ export interface Comparison {
 /** Algorithms checked at first: the classic ones whose differences are easy to see. */
 const DEFAULT_IDS = ['bfs', 'dijkstra', 'astar', 'gbfs', 'bidirectional', 'idastar'];
 const DEFAULT_LOCAL_IDS = ['hillclimbing', 'enforcedhc', 'randomrestart', 'tabu', 'annealing'];
+/** Problems written as text: the goal is a condition, so there is no bidirectional search. */
+const DEFAULT_TEXT_IDS = ['bfs', 'dijkstra', 'astar', 'gbfs', 'idastar', 'dfbnb'];
+const DEFAULT_AGENT_IDS = ['cbs', 'astar', 'bfs'];
 
 export function defaultCompareIds(model: GraphModel, analysis: Analysis): string[] {
-  const ids = model.objectives ? ['multiobjective'] : model.queens ? DEFAULT_LOCAL_IDS : DEFAULT_IDS;
+  const t = model.text;
+  const ids = model.objectives ? ['multiobjective']
+    : model.queens || (t?.kind === 'tsp' && t.options.formulation === 'tour') ? DEFAULT_LOCAL_IDS
+    : t?.kind === 'mapf' ? DEFAULT_AGENT_IDS
+    : t ? DEFAULT_TEXT_IDS
+    : DEFAULT_IDS;
   return ALGORITHMS.filter((a) => ids.includes(a.id) && availability(a, model, analysis).enabled).map((a) => a.id);
 }
 
@@ -34,7 +42,12 @@ export function summarize(run: RunState): RowSummary {
   if (!r.ok) return { status: 'error', error: r.error };
   const trace = run.trace!;
   const base = { steps: r.iterations, states: new Set(r.steps.map((s) => trace.state(s))).size, timeMs: r.timeMs };
-  if (r.found) return { ...base, status: 'found', cost: trace.solutionCost, edges: trace.solutionPath!.length - 1 };
+  if (r.found) {
+    // Local search: the cost of a solution is its score, the estimate of the node (the length of a tour)
+    const local = algorithmById(run.algorithm)?.local && trace.goalNode !== undefined;
+    const cost = local ? trace.estimate(trace.goalNode!) ?? undefined : trace.solutionCost;
+    return { ...base, status: 'found', cost, edges: trace.solutionPath!.length - 1 };
+  }
   return { ...base, status: r.limitReached ? 'limit' : 'none' };
 }
 

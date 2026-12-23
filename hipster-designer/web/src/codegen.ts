@@ -5,6 +5,9 @@ import { type GraphModel } from './model.ts';
 import { formatNumber } from './notation.ts';
 import { type PuzzleModel } from './puzzle.ts';
 import { type QueensModel } from './queens.ts';
+import { type Trace, bestLocal, frontCosts } from './trace.ts';
+import { generateTextMain, generateTextTest, textClass, textDescription } from './codegen-text.ts';
+import type { TextProblem } from './textproblem.ts';
 
 export interface CodeOptions {
   packageName: string;
@@ -23,6 +26,18 @@ export interface ExpectedResult {
   front?: [number, number][];
   /** Names of the two costs (fields of the generated Cost class). */
   objectives?: [string, string];
+}
+
+/** The result of a complete run that the generated test checks (the same in the page and in generate-check). */
+export function expectedResult(model: GraphModel, def: AlgorithmDef, trace: Trace): ExpectedResult {
+  const r = trace.result;
+  if (model.queens) return { found: r.found, ...bestLocal(trace) };
+  if (model.objectives) return { found: r.found, front: frontCosts(trace), objectives: model.objectives };
+  if (model.text) {
+    const g = trace.goalNode;
+    return { found: r.found, path: trace.solutionPath, cost: g === undefined ? undefined : ((def.local ? trace.estimate(g) : trace.cost(g)) ?? undefined) };
+  }
+  return { found: r.found, path: trace.solutionPath, cost: trace.solutionCost };
 }
 
 export interface GeneratedFile {
@@ -87,11 +102,11 @@ export function javaDouble(value: number): string {
   return `${value}d`;
 }
 
-function str(value: string): string {
+export function str(value: string): string {
   return JSON.stringify(value);
 }
 
-function paramArgs(def: AlgorithmDef, params: ParamValues): string {
+export function paramArgs(def: AlgorithmDef, params: ParamValues): string {
   const p = cleanParams(def, params);
   switch (def.id) {
     case 'dls': return `, ${p.depth}`;
@@ -101,17 +116,20 @@ function paramArgs(def: AlgorithmDef, params: ParamValues): string {
     case 'idastar': return `, ${p.prune}`;
     case 'smastar': return `, ${p.memory}`;
     case 'arastar': return `, ${javaDouble(p.epsilon as number)}, ${javaDouble(p.decrement as number)}`;
+    case 'ksp': return `, ${p.k}`;
+    case 'lrtastar': return `, ${p.trials}`;
     default: return '';
   }
 }
 
-function describeParams(def: AlgorithmDef, params: ParamValues): string {
+export function describeParams(def: AlgorithmDef, params: ParamValues): string {
   const p = cleanParams(def, params);
   const parts = def.params.map((d) => `${d.label.toLowerCase()} ${p[d.name]}`);
   return parts.length ? ` (${parts.join(', ')})` : '';
 }
 
 export function generateMain(model: GraphModel, def: AlgorithmDef, params: ParamValues, options: CodeOptions): string {
+  if (model.text) return generateTextMain(model.text, def, params, options);
   if (model.puzzle) return generatePuzzleMain(model.puzzle, def, params, options);
   if (model.queens) return generateQueensMain(model.queens, def, params, options);
   if (model.objectives) return generateMultiMain(model, model.objectives, options);
@@ -216,6 +234,7 @@ export function generateMain(model: GraphModel, def: AlgorithmDef, params: Param
   const input = def.components ? 'components()' : 'problem()';
   let args = paramArgs(def, params);
   if (def.pairHeuristic) args = scale > 0 ? ', heuristic()' : ', null';
+  if (def.id === 'dfbnb') args = `, GOAL, ${cleanParams(def, params).prune}`;
   const create = `Hipster.${def.factory}(${input}${args})`;
   o.push('    /**');
   o.push(`     * Searches a path from START to GOAL with ${def.name}${describeParams(def, params)}.`);
@@ -226,10 +245,20 @@ export function generateMain(model: GraphModel, def: AlgorithmDef, params: Param
   o.push(`    public static ${nodeT} solve() {`);
   if (def.id === 'adstar') {
     adStarSolve(def, params, create, 'Double', ADSTAR_NODE, imports, o);
+  } else if (def.id === 'dfbnb') {
+    o.push('        // Iterates over better and better solutions until none is left: solve() returns the last (the best)');
+    o.push(`        return ${create}.solve();`);
+  } else if (def.id === 'ksp') {
+    imports.add('java.util.Iterator');
+    o.push('        // The paths come cheapest first: take the first one (call next() again for the alternatives)');
+    o.push(`        Iterator<${NODE}> it = ${create}.iterator();`);
+    o.push('        return it.hasNext() ? it.next() : null;');
   } else if (def.run === 'exhaust') {
     imports.add('java.util.Iterator');
     o.push(def.id === 'arastar'
       ? '        // ARA* returns the goal node once per search, each time with a cheaper path: keep the last one'
+      : def.id === 'lrtastar'
+      ? '        // LRTA* returns each move of the agent; each trial ends at the goal. Keep the last trip, the best one learned'
       : '        // The cost found by Bellman-Ford is only optimal when its iterator ends: keep the last goal node');
     o.push(`        ${NODE} best = null;`);
     o.push(`        Iterator<${NODE}> it = ${create}.iterator();`);
@@ -375,7 +404,8 @@ function gridSection(grid: GridModel, model: GraphModel, useHeuristic: boolean, 
 const MOVES_JAVA = ['{1, 0}', '{0, 1}', '{-1, 0}', '{0, -1}', '{1, 1}', '{-1, 1}', '{-1, -1}', '{1, -1}'];
 
 /** With puzzle, each step of the path must be a move of the puzzle instead of an edge of the graph. */
-export function generateTest(def: AlgorithmDef, options: CodeOptions, expected: ExpectedResult, puzzle = false): string {
+export function generateTest(def: AlgorithmDef, options: CodeOptions, expected: ExpectedResult, puzzle = false, text?: TextProblem): string {
+  if (text) return generateTextTest(text, def, options, expected);
   if (expected.board !== undefined) return generateQueensTest(def, options, expected);
   if (expected.front !== undefined) return generateMultiTest(options, expected);
   const { packageName, className } = options;
@@ -533,7 +563,9 @@ export function generateReadme(model: GraphModel, def: AlgorithmDef, options: Co
                                links: ProjectLinks = { designer: DESIGNER_URL }): string {
   const dir = options.packageName.replace(/\./g, '/');
   const grid = model.grid;
-  const what = model.objectives
+  const what = model.text
+    ? textDescription(model.text)
+    : model.objectives
     ? `a graph whose edges have two costs (${model.objectives.join(' and ')})`
     : model.queens
     ? `the ${model.queens.size}-queens problem (local search)`
@@ -545,7 +577,9 @@ export function generateReadme(model: GraphModel, def: AlgorithmDef, options: Co
   const o = [
     `# ${options.className}`,
     '',
-    `${def.name} (\`Hipster.${def.factory}\`) from \`${model.start}\` to \`${model.goal}\` in ${what}, with`,
+    model.text
+      ? `${def.name} (\`Hipster.${def.factory}\`) on ${what}, with`
+      : `${def.name} (\`Hipster.${def.factory}\`) from \`${model.start}\` to \`${model.goal}\` in ${what}, with`,
     `[Hipster4j](https://github.com/gahrae/hipster). Generated by the [Hipster problem designer](${links.designer}).`,
   ];
   if (links.problem) o.push('', `[Open this problem in the designer](${links.problem}) to change it, run it step by step or try other algorithms.`);
@@ -564,7 +598,7 @@ export function generateReadme(model: GraphModel, def: AlgorithmDef, options: Co
   );
   if (expected) o.push('mvn test                # runs the JUnit test');
   o.push('```', '', '## Files', '');
-  o.push(`- \`src/main/java/${dir}/${options.className}.java\`: the problem (${model.queens ? 'the moves and the score of the boards' : model.puzzle ? 'the moves of the puzzle' : grid ? 'the map and the graph built from it' : 'the graph'}, the start, the goal${def.usesHeuristic ? ', the heuristic' : ''}) and \`solve()\`, which runs ${def.name}.`);
+  o.push(`- \`src/main/java/${dir}/${options.className}.java\`: the problem (${model.text ? `the text read by ${textClass(model.text)} of hipster-core` : model.queens ? 'the moves and the score of the boards' : model.puzzle ? 'the moves of the puzzle' : grid ? 'the map and the graph built from it' : 'the graph'}, the start, the goal${def.usesHeuristic ? ', the heuristic' : ''}) and \`solve()\`, which runs ${def.name}.`);
   if (expected) {
     const checks = expected.found
       ? `checks that \`solve()\` finds a path from the start to the goal${def.optimal ? ' with the cost found in the designer' : ''}`
@@ -575,7 +609,9 @@ export function generateReadme(model: GraphModel, def: AlgorithmDef, options: Co
   o.push(
     '## Next steps',
     '',
-    model.queens
+    model.text
+      ? `- Change the problem in the class, or try another algorithm: they all take the same \`SearchProblem\`.`
+      : model.queens
       ? '- Change `START` or `SEED`, or the score in `conflicts()`.'
       : model.puzzle
       ? '- Change `START` or `GOAL`, or the heuristic in `distance()`.'
@@ -595,7 +631,7 @@ export function generateProject(model: GraphModel, def: AlgorithmDef, params: Pa
     { path: `src/main/java/${dir}/${options.className}.java`, content: generateMain(model, def, params, options) },
   ];
   if (expected) {
-    files.push({ path: `src/test/java/${dir}/${options.className}Test.java`, content: generateTest(def, options, expected, model.puzzle !== undefined) });
+    files.push({ path: `src/test/java/${dir}/${options.className}Test.java`, content: generateTest(def, options, expected, model.puzzle !== undefined, model.text) });
   }
   files.push({ path: 'README.md', content: generateReadme(model, def, options, expected, links) });
   return files;
@@ -710,6 +746,7 @@ function generatePuzzleMain(p: PuzzleModel, def: AlgorithmDef, params: ParamValu
   if (def.pairHeuristic) {
     args = heuristic !== 'none' ? ', (from, to) -> distance(from, to)' : ', null';
   }
+  if (def.id === 'dfbnb') args = `, GOAL, ${cleanParams(def, params).prune}`;
   const create = `Hipster.${def.factory}(${input}${args})`;
   o.push('    /**');
   o.push(`     * Solves the puzzle from START to GOAL with ${def.name}${describeParams(def, params)}.`);
@@ -720,6 +757,14 @@ function generatePuzzleMain(p: PuzzleModel, def: AlgorithmDef, params: ParamValu
   o.push(`    public static ${nodeT} solve() {`);
   if (def.id === 'adstar') {
     adStarSolve(def, params, create, 'Void', ADSTAR_PUZZLE_NODE, imports, o);
+  } else if (def.id === 'dfbnb') {
+    o.push('        // Iterates over better and better solutions until none is left: solve() returns the last (the best)');
+    o.push(`        return ${create}.solve();`);
+  } else if (def.id === 'ksp') {
+    imports.add('java.util.Iterator');
+    o.push('        // The paths come cheapest first: take the first one (call next() again for the alternatives)');
+    o.push(`        Iterator<${PUZZLE_NODE}> it = ${create}.iterator();`);
+    o.push('        return it.hasNext() ? it.next() : null;');
   } else if (def.run === 'exhaust') {
     imports.add('java.util.Iterator');
     o.push(def.id === 'arastar'

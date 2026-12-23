@@ -63,6 +63,7 @@ final class GraphSearchRunner {
         long begin = System.currentTimeMillis();
         try {
             GraphProblemSpec spec = GraphProblemSpec.parse(specText);
+            if (spec.problem != null) return new ProblemRunner(spec).execute(begin);
             return new GraphSearchRunner(spec).execute(begin);
         } catch (RuntimeException e) {
             return SearchRecorder.error(describe(e));
@@ -218,6 +219,11 @@ final class GraphSearchRunner {
         }
         if (id.equals("lpastar")) return Hipster.createLPAStar(components(true)).iterator();
         if (id.equals("dstarlite")) return Hipster.createDStarLite(components(false), pairHeuristic()).iterator();
+        if (id.equals("dfbnb")) {
+            return Hipster.createDepthFirstBranchAndBound(problem(true), spec.goal, spec.booleanParam("prune", true)).iterator();
+        }
+        if (id.equals("ksp")) return Hipster.createKShortestPaths(components(true), spec.intParam("k", 3)).iterator();
+        if (id.equals("lrtastar")) return Hipster.createLRTAStar(components(true), spec.intParam("trials", 20)).iterator();
         throw new IllegalArgumentException("Unknown algorithm '" + id + "'");
     }
 
@@ -225,7 +231,9 @@ final class GraphSearchRunner {
      * @return true for the algorithms whose search goes on after reaching the goal.
      */
     private boolean runsToTheEnd() {
-        return spec.algorithm.equals("bellmanford") || spec.algorithm.equals("arastar") || spec.algorithm.equals("adstar");
+        String id = spec.algorithm;
+        return id.equals("bellmanford") || id.equals("arastar") || id.equals("adstar") || id.equals("dfbnb")
+                || id.equals("ksp") || id.equals("lrtastar");
     }
 
     String execute(long begin) {
@@ -241,12 +249,16 @@ final class GraphSearchRunner {
         }
         if (spec.queens > 0) {
             // Local search: the goal is a board without conflicts
-            recorder = new SearchRecorder(null, spec.limit);
+            recorder = new SearchRecorder((String) null, spec.limit);
             recorder.search(LocalSearches.iterator(spec), false);
             return;
         }
         recorder = new SearchRecorder(spec.goal, spec.limit);
         recorder.search(createIterator(), runsToTheEnd());
+        if (spec.algorithm.equals("ksp") && !recorder.getSolutions().isEmpty()) {
+            // The paths come shortest first: the first one is the result
+            recorder.setGoalNode(recorder.solutionNode(0));
+        }
     }
 
     /** Multiobjective LS on a graph whose edges have two costs; the result is the Pareto front. */

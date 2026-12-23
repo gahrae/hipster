@@ -4,7 +4,8 @@ import type { GraphModel } from '../model.ts';
 import { guideLink } from '../guide.ts';
 import { formatNumber } from '../notation.ts';
 import { FrontPanel } from './FrontPanel.tsx';
-import { type RunResult, type Trace, bestLocal } from '../trace.ts';
+import { type RunResult, type Trace, bestLocal, branchingFactor } from '../trace.ts';
+import { KINDS, option, textAlgorithms } from '../textproblem.ts';
 
 export interface RunState {
   spec: string;
@@ -41,10 +42,15 @@ interface Props {
   onFrontIndex: (i: number) => void;
 }
 
-const GROUPS = ['Uninformed', 'Shortest path', 'Heuristic', 'Low memory', 'Anytime and incremental', 'Local search', 'Multiobjective'] as const;
+const GROUPS = ['Uninformed', 'Shortest path', 'Heuristic', 'Low memory', 'Anytime and incremental', 'Real-time and multi-agent', 'Local search', 'Multiobjective'] as const;
 
 /** The algorithms of the problem's family: local search for N-Queens, multiobjective for two costs, the others for paths. */
 function groupFits(group: string, model: GraphModel): boolean {
+  if (model.text) {
+    // A group with an algorithm that can search the problem (full tours of a TSP only take local search)
+    const ids = textAlgorithms(model.text);
+    return ALGORITHMS.some((a) => a.group === group && ids.includes(a.id));
+  }
   if (model.queens) return group === 'Local search';
   if (model.objectives) return group === 'Multiobjective';
   return group !== 'Local search' && group !== 'Multiobjective';
@@ -162,6 +168,8 @@ export function RunPanel(p: Props) {
                     : result.limitReached
                       ? <>Stopped at the step limit ({result.iterations} steps) before the search ended.</>
                       : <>No path to the goal.</>)
+                  : p.model.text
+                  ? <TextSummary model={p.model} trace={trace} />
                   : p.model.queens
                   ? (result.found
                     ? <>Solved: no queens attack each other, after <strong>{result.iterations}</strong> steps.</>
@@ -183,7 +191,7 @@ export function RunPanel(p: Props) {
               {p.model.objectives && result.found && (
                 <FrontPanel trace={trace} names={p.model.objectives} selected={p.frontIndex} onSelect={p.onFrontIndex} />
               )}
-              {trace.solutionPath && !p.model.queens && !p.model.objectives && (
+              {trace.solutionPath && !p.model.queens && !p.model.objectives && !p.model.text && (
                 <p class="path" data-testid="result-path">
                   {p.model.puzzle ? 'The boards of the solution are shown under the puzzle.' : trace.solutionPath.join(' → ')}
                 </p>
@@ -191,6 +199,24 @@ export function RunPanel(p: Props) {
               <dl class="stats">
                 <dt>Steps</dt><dd>{result.iterations}</dd>
                 <dt>Distinct states</dt><dd>{new Set(result.steps.map((s) => trace.state(s))).size}</dd>
+                <dt title="Nodes created: returned by the algorithm, or on the path of one">Nodes</dt><dd>{trace.nodeCount}</dd>
+                {(() => {
+                  const g = trace.goalNode;
+                  if (g === undefined || def.local || p.model.objectives) return null;
+                  const depth = trace.pathNodes(g).length - 1;
+                  const b = branchingFactor(trace.nodeCount - 1, depth);
+                  const root = trace.pathNodes(g)[0];
+                  const h = trace.estimate(root);
+                  const cost = trace.cost(g);
+                  return (
+                    <>
+                      {b !== undefined && <><dt title="The b of a uniform tree of the depth of the solution with as many nodes: closer to 1 is a better-guided search">Effective branching factor</dt><dd data-testid="ebf">{b.toFixed(2)}</dd></>}
+                      {def.usesHeuristic && def.optimal && h !== null && cost !== null && cost > 0 && (
+                        <><dt title="The estimate of the start state against the cost found: closer to 100% is a better-informed heuristic">h(start) / cost</dt><dd>{fmt(h)} / {fmt(cost)} ({Math.round((100 * h) / cost)}%)</dd></>
+                      )}
+                    </>
+                  );
+                })()}
                 <dt>Time</dt><dd>{result.timeMs} ms</dd>
                 {result.solutions.length > 1 && (
                   <>
@@ -206,6 +232,28 @@ export function RunPanel(p: Props) {
       )}
     </div>
   );
+}
+
+/** Result of a problem written as text. */
+function TextSummary({ model, trace }: { model: GraphModel; trace: Trace }) {
+  const p = model.text!;
+  const r = trace.result;
+  if (p.kind === 'tsp' && option(p, 'formulation') === 'tour') {
+    const g = trace.goalNode;
+    return <>Best tour: length <strong>{g === undefined ? '-' : fmt(trace.estimate(g))}</strong> after {r.iterations} steps{r.limitReached ? ' (step limit)' : ''}.</>;
+  }
+  if (!r.found) {
+    return r.limitReached
+      ? <>Stopped at the step limit ({r.iterations} steps) before reaching a goal.</>
+      : <>No solution: no state reachable from the start satisfies the goal.</>;
+  }
+  const g = trace.goalNode!;
+  const depth = trace.pathNodes(g).length - 1;
+  if (p.kind === 'mapf' && trace.state(g).startsWith('#')) {
+    return <>Solution: sum of the agents' costs <strong>{fmt(trace.cost(g))}</strong>, after {r.iterations} nodes of the constraint tree.</>;
+  }
+  const unit = p.kind === 'mapf' ? 'time steps' : p.kind === 'sudoku' ? 'cells filled' : p.kind === 'tsp' ? 'cities' : p.kind === 'alignment' ? 'columns' : 'actions';
+  return <>Solution found: cost <strong>{fmt(trace.cost(g))}</strong>, {depth} {unit} ({KINDS[p.kind].label}).</>;
 }
 
 const INCREMENTAL = ['lpastar', 'dstarlite', 'adstar'];

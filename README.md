@@ -70,6 +70,12 @@ to build it).
     * Fringe Search. *(new in this fork)*
     * RBFS: Recursive Best-First Search. *(new in this fork)*
     * SMA*: Simplified Memory-Bounded A*. *(new in this fork)*
+    * DFBnB: Depth-First Branch and Bound, exact optimisation in little memory. *(new in this fork)*
+* Alternative routes:
+    * K shortest paths (Yen's algorithm): the k cheapest loopless paths, in order. *(new in this fork)*
+* Real-time and multi-agent search:
+    * LRTA*: Learning Real-Time A*. *(new in this fork)*
+    * CBS: Conflict-Based Search, optimal multi-agent path finding (`algorithm.mapf`). *(new in this fork)*
 * Anytime and incremental search:
     * ARA*: Anytime Repairing A*. *(new in this fork)*
     * AD*: Anytime Dynamic A*.
@@ -84,6 +90,14 @@ to build it).
     * Multiobjective LS. Original paper: Martins, E. D. Q. V., & Santos, J. L. E. (1999). *"The labeling algorithm for
       the multiobjective shortest path problem"*. Departamento de Matematica, Universidade de Coimbra, Portugal, Tech.
       Rep. TR-99/005 ([example](hipster-examples/src/main/java/es/usc/citius/hipster/examples/BlueprintsGraphMultiobjectiveSearch.java)).
+* Heuristics and problems *(new in this fork)*:
+    * `PatternDatabase` (additive pattern databases) and `Heuristics` (max, sum and weight combinators).
+    * STRIPS planning (`planning` package): typed objects, a text format, and the goal count, h_max, h_add and h_FF
+      heuristics.
+    * Ready-made problems in `util.examples`: `StateMachine` (problems written as integer variables and actions),
+      `Sokoban`, `Sudoku`, `TravellingSalesman`, `SequenceAlignment` and `AgentGrid`.
+* Search limits: `Algorithm.search(goal, maxIterations, maxMillis)` stops any algorithm at a budget and says whether
+  it found the goal or hit the limit. *(new in this fork)*
 * Third-party adapters:
     * [Java Universal Network/Graph (JUNG)](https://jung.sourceforge.net/) and TinkerPop Blueprints graphs.
 

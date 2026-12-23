@@ -10,7 +10,8 @@ code and a JUnit test. It is published at https://gahrae.github.io/hipster/desig
 - **Grids**: paint walls, terrain costs (2 to 9), the start and the goal on a grid of up to 100 × 100 cells, with
   4 or 8 moves and a Manhattan or octile distance heuristic, or generate a random maze. Hipster's ASCII mazes
   can be pasted as text.
-- **Algorithms**: the 19 graph search algorithms of Hipster, with their parameters. The ones that can't be used
+- **Algorithms**: the graph search algorithms of Hipster (31, with depth-first branch and bound, k shortest paths,
+  LRTA* and Conflict-Based Search), with their parameters. The ones that can't be used
   (for example Dijkstra with negative weights) are disabled, with the reason.
 - **Run**: the search runs in a Web Worker with a step limit and a Cancel button. The result can be replayed
   step by step: states returned by the algorithm, the path of the current state, and the solution.
@@ -20,6 +21,14 @@ code and a JUnit test. It is published at https://gahrae.github.io/hipster/desig
 - **Local search**: N-Queens with hill climbing (plain, enforced, stochastic, first-choice, random restarts), tabu
   search and simulated annealing (`LocalSearches`). The page plots the score at each step. Seeded random numbers
   (`JdkRandom` keeps the JDK's `nextInt(bound)` in TeaVM) make the generated code end on the same board.
+- **Problems written as text**: state machines (integer variables and actions with conditions, effects and
+  costs: water jugs, Hanoi, pancakes...), STRIPS planning with domain-independent heuristics, Sokoban, Sudoku, the
+  travelling salesman (exact on partial tours, or local search on full tours), sequence alignment, and agents on a
+  grid (CBS). The first word of the text is the kind, `option` lines follow, then the problem. The runtime reads
+  them with the classes of `hipster-core` (`ProblemRunner`), so the generated code uses the same classes.
+  Each kind has its own view (board, map, alignment matrix, agents with a time slider).
+- **Formulation and search tree**: every problem shows its states, actions, costs, goal and heuristic; the Search
+  tree tab draws the nodes the search created, and the statistics include the effective branching factor.
 - **Two costs**: graphs whose edges have two costs (`objectives time toll`), searched with Multiobjective LS. The
   page shows the Pareto front as a chart and a table, and draws the selected route (`ParetoCost`).
 - **Replanning**: after an LPA*, D* Lite or AD* run, change the problem (weights, edges, walls on a grid) and click

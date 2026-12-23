@@ -34,8 +34,12 @@ import es.usc.citius.hipster.model.function.impl.ScalarOperation;
 import es.usc.citius.hipster.model.impl.ADStarNodeImpl;
 import es.usc.citius.hipster.model.problem.SearchComponents;
 import es.usc.citius.hipster.model.problem.SearchProblem;
+import es.usc.citius.hipster.algorithm.mapf.ConflictBasedSearch;
+import es.usc.citius.hipster.util.Function;
+import es.usc.citius.hipster.util.Predicate;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Random;
 
 /**
@@ -790,5 +794,110 @@ public final class Hipster {
 				components, factory, 1.0);
 		// instantiate algorithm
 		return new ADStarForward(components.getBegin(), Collections.singleton(components.getGoal()), expander);
+	}
+
+	/**
+	 * Instantiates depth-first branch and bound, which keeps the best solution found and prunes the paths
+	 * that can't improve it. Run its iterator to the end (or call
+	 * {@link DepthFirstBranchAndBound#solve()}): the last solution is optimal with an admissible heuristic.
+	 *
+	 * @param components search problem definition
+	 * @param goal goal state
+	 * @return instance of {@link es.usc.citius.hipster.algorithm.DepthFirstBranchAndBound}, without pruning of
+	 *         revisited states (memory proportional to the depth)
+	 */
+	public static <A, S, C extends Comparable<C>, N extends HeuristicNode<A, S, C, N>> DepthFirstBranchAndBound<A, S, C, N> createDepthFirstBranchAndBound(
+			SearchProblem<A, S, N> components, S goal) {
+		return createDepthFirstBranchAndBound(components, goal, false);
+	}
+
+	/**
+	 * Instantiates depth-first branch and bound with a goal state.
+	 *
+	 * @param components search problem definition
+	 * @param goal goal state
+	 * @param pruneRevisitedStates skip states already reached with a lower or equal cost (faster on graphs
+	 *            with many paths to the same states, but remembers every state reached)
+	 * @return instance of {@link es.usc.citius.hipster.algorithm.DepthFirstBranchAndBound}
+	 */
+	public static <A, S, C extends Comparable<C>, N extends HeuristicNode<A, S, C, N>> DepthFirstBranchAndBound<A, S, C, N> createDepthFirstBranchAndBound(
+			SearchProblem<A, S, N> components, final S goal, boolean pruneRevisitedStates) {
+		return createDepthFirstBranchAndBound(components, new Predicate<N>() {
+			@Override
+			public boolean apply(N node) {
+				return node.state().equals(goal);
+			}
+		}, pruneRevisitedStates);
+	}
+
+	/**
+	 * Instantiates depth-first branch and bound with a goal test, for problems with many goal states (for
+	 * example, a complete tour in the travelling salesman problem).
+	 *
+	 * @param components search problem definition
+	 * @param goal goal test
+	 * @param pruneRevisitedStates skip states already reached with a lower or equal cost
+	 * @return instance of {@link es.usc.citius.hipster.algorithm.DepthFirstBranchAndBound}
+	 */
+	public static <A, S, C extends Comparable<C>, N extends HeuristicNode<A, S, C, N>> DepthFirstBranchAndBound<A, S, C, N> createDepthFirstBranchAndBound(
+			SearchProblem<A, S, N> components, Predicate<N> goal, boolean pruneRevisitedStates) {
+		return new DepthFirstBranchAndBound<A, S, C, N>(components.getInitialNode(), components.getExpander(), goal,
+				pruneRevisitedStates);
+	}
+
+	/**
+	 * Instantiates Yen's algorithm for the k shortest loopless paths from the initial state to the goal of
+	 * the components, cheapest first.
+	 *
+	 * @param components search components with the goal (see
+	 *            {@link es.usc.citius.hipster.graph.GraphSearchProblem} for graphs)
+	 * @param k number of paths
+	 * @return instance of {@link es.usc.citius.hipster.algorithm.KShortestPaths}
+	 */
+	public static <A, S, C extends Comparable<C>> KShortestPaths<A, S, C> createKShortestPaths(
+			SearchComponents<A, S, C> components, int k) {
+		return new KShortestPaths<A, S, C>(components, k);
+	}
+
+	/**
+	 * Instantiates LRTA* (Learning Real-Time A*) with a single trial: the agent moves from the initial state
+	 * to the goal looking only at its neighbours, learning better estimates as it goes.
+	 *
+	 * @param components search components with the goal
+	 * @return instance of {@link es.usc.citius.hipster.algorithm.LRTAStar}
+	 */
+	public static <A, S, C extends Comparable<C>> LRTAStar<A, S, C> createLRTAStar(SearchComponents<A, S, C> components) {
+		return new LRTAStar<A, S, C>(components, 1);
+	}
+
+	/**
+	 * Instantiates LRTA* with several trials: each trial starts again from the initial state with the
+	 * estimates learned by the previous ones, until a trial learns nothing (its path is then optimal with
+	 * an admissible heuristic) or {@code trials} trials.
+	 *
+	 * @param components search components with the goal
+	 * @param trials maximum number of trials
+	 * @return instance of {@link es.usc.citius.hipster.algorithm.LRTAStar}
+	 */
+	public static <A, S, C extends Comparable<C>> LRTAStar<A, S, C> createLRTAStar(SearchComponents<A, S, C> components,
+			int trials) {
+		return new LRTAStar<A, S, C>(components, trials);
+	}
+
+	/**
+	 * Instantiates Conflict-Based Search for multi-agent path finding: optimal plans (minimum sum of costs)
+	 * for agents that move at the same time without colliding. Moves must be reversible (as on a grid or an
+	 * undirected graph); otherwise use the constructor of
+	 * {@link es.usc.citius.hipster.algorithm.mapf.ConflictBasedSearch} with the reverse moves.
+	 *
+	 * @param starts initial state of each agent
+	 * @param goals goal of each agent
+	 * @param moves states reachable by an agent in one move (waiting is added by the algorithm)
+	 * @param <S> type of the states of each agent
+	 * @return instance of {@link es.usc.citius.hipster.algorithm.mapf.ConflictBasedSearch}
+	 */
+	public static <S> ConflictBasedSearch<S> createConflictBasedSearch(List<S> starts, List<S> goals,
+			Function<S, Iterable<S>> moves) {
+		return new ConflictBasedSearch<S>(starts, goals, moves, moves);
 	}
 }

@@ -1,5 +1,26 @@
 # Change Log
 
+## Unreleased
+
+**New algorithms:** depth-first branch and bound (`createDepthFirstBranchAndBound`), k shortest paths with Yen's
+algorithm (`createKShortestPaths`), LRTA* (`createLRTAStar`) and Conflict-Based Search for multi-agent path finding
+(`createConflictBasedSearch`, package `algorithm.mapf`, with `JointProblem` for A* on the joint state).
+
+**New features:**
+
+- Search limits: `Algorithm.search(goal, maxIterations, maxMillis)`; `SearchResult.isFound()` and `isLimitReached()`.
+- Heuristics: `PatternDatabase` (additive pattern databases from abstractions) and `Heuristics` (max, sum, weight).
+- STRIPS planning (package `planning`): `StripsProblem` with typed objects and a text format, and the goal count,
+  h_max, h_add and h_FF heuristics (`StripsHeuristic`).
+- Example problems in `util.examples`: `StateMachine`, `Sokoban`, `Sudoku`, `TravellingSalesman`,
+  `SequenceAlignment` and `AgentGrid`.
+- Problem designer: problems written as text (state machines, STRIPS planning, Sokoban, Sudoku, travelling salesman,
+  sequence alignment, agents on a grid), each with a view of its states and generated Java code; the formulation of
+  every problem; a search tree view; the effective branching factor; examples grouped by category; the new
+  algorithms.
+- Algorithm guide: questions and recommendations for constraint satisfaction, optimisation, several agents,
+  real-time agents and alternative routes.
+
 ## [1.1.0](https://github.com/gahrae/hipster/tree/v1.1.0) (2026-12-22)
 
 Released from the fork [gahrae/hipster](https://github.com/gahrae/hipster), through

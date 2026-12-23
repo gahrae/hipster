@@ -34,8 +34,20 @@ import java.util.Map;
  */
 final class SearchRecorder {
 
+    /** Tells whether a node's state is a goal. */
+    interface GoalTest {
+        boolean isGoal(Object state);
+    }
+
     private final String goal;
+    private final GoalTest goalTest;
     private final int limit;
+    /**
+     * Labels of the nodes (their action), written for the problems with a goal test (ProblemRunner) when one of
+     * them has an action that isn't null. The actions of graph searches are the edge weights, so they are left out.
+     */
+    private final List<String> labels = new ArrayList<String>();
+    private boolean hasLabels;
     private final List<String> states = new ArrayList<String>();
     private final Map<String, Integer> stateIds = new HashMap<String, Integer>();
     // Every node recorded: state id, parent node id (-1 for none), cost, estimation
@@ -43,7 +55,7 @@ final class SearchRecorder {
     private final IdentityHashMap<Object, Integer> nodeIds = new IdentityHashMap<Object, Integer>();
     private final List<Integer> steps = new ArrayList<Integer>();
     private final List<Integer> solutions = new ArrayList<Integer>();
-    private Node<?, String, ?> goalNode;
+    private Node<?, ?, ?> goalNode;
     private boolean limitReached;
     /** Multiobjective search: the nodes of the paths to the goal that no other path dominates. */
     private List<Integer> front;
@@ -54,6 +66,14 @@ final class SearchRecorder {
      */
     SearchRecorder(String goal, int limit) {
         this.goal = goal;
+        this.goalTest = null;
+        this.limit = limit;
+    }
+
+    /** A recorder whose goal is a condition on the states. */
+    SearchRecorder(GoalTest goalTest, int limit) {
+        this.goal = null;
+        this.goalTest = goalTest;
         this.limit = limit;
     }
 
@@ -61,13 +81,13 @@ final class SearchRecorder {
      * Takes the nodes of an iterator until it ends, the step limit is reached, or (unless
      * {@code toTheEnd}) a node with the goal state is returned.
      */
-    void search(Iterator<? extends Node<?, String, ?>> it, boolean toTheEnd) {
+    void search(Iterator<? extends Node<?, ?, ?>> it, boolean toTheEnd) {
         while (it.hasNext()) {
             if (steps.size() >= limit) {
                 limitReached = true;
                 break;
             }
-            Node<?, String, ?> node = it.next();
+            Node<?, ?, ?> node = it.next();
             int id = record(node);
             steps.add(id);
             if (isGoal(node)) {
@@ -78,12 +98,13 @@ final class SearchRecorder {
         }
     }
 
-    private boolean isGoal(Node<?, String, ?> node) {
+    private boolean isGoal(Node<?, ?, ?> node) {
         // A goal node with an infinite cost has no path yet (AD*)
         if (node instanceof CostNode) {
             Object c = ((CostNode<?, ?, ?, ?>) node).getCost();
             if (c instanceof Double && ((Double) c).isInfinite()) return false;
         }
+        if (goalTest != null) return goalTest.isGoal(node.state());
         if (goal != null) return node.state().equals(goal);
         if (!(node instanceof HeuristicNode)) return false;
         Object e = ((HeuristicNode<?, ?, ?, ?>) node).getEstimation();
@@ -91,11 +112,11 @@ final class SearchRecorder {
     }
 
     /** Records the Pareto front of a multiobjective search, sorted by the first cost, then the second. */
-    void setFront(java.util.Collection<? extends Node<?, String, ?>> nodes) {
-        List<Node<?, String, ?>> sorted = new ArrayList<Node<?, String, ?>>(nodes);
-        java.util.Collections.sort(sorted, new java.util.Comparator<Node<?, String, ?>>() {
+    void setFront(java.util.Collection<? extends Node<?, ?, ?>> nodes) {
+        List<Node<?, ?, ?>> sorted = new ArrayList<Node<?, ?, ?>>(nodes);
+        java.util.Collections.sort(sorted, new java.util.Comparator<Node<?, ?, ?>>() {
             @Override
-            public int compare(Node<?, String, ?> a, Node<?, String, ?> b) {
+            public int compare(Node<?, ?, ?> a, Node<?, ?, ?> b) {
                 ParetoCost x = (ParetoCost) ((CostNode<?, ?, ?, ?>) a).getCost();
                 ParetoCost y = (ParetoCost) ((CostNode<?, ?, ?, ?>) b).getCost();
                 int c = Double.compare(x.first, y.first);
@@ -103,12 +124,14 @@ final class SearchRecorder {
             }
         });
         front = new ArrayList<Integer>();
-        for (Node<?, String, ?> n : sorted) front.add(record(n));
+        for (Node<?, ?, ?> n : sorted) front.add(record(n));
         goalNode = sorted.isEmpty() ? null : sorted.get(0);
     }
 
+    /** @return the goal node (cast to String states, which every problem but those written as text has) */
+    @SuppressWarnings("unchecked")
     Node<?, String, ?> getGoalNode() {
-        return goalNode;
+        return (Node<?, String, ?>) goalNode;
     }
 
     boolean isLimitReached() {
@@ -123,7 +146,8 @@ final class SearchRecorder {
         return solutions;
     }
 
-    private int stateId(String state) {
+    private int stateId(Object value) {
+        String state = String.valueOf(value);
         Integer id = stateIds.get(state);
         if (id == null) {
             id = states.size();
@@ -137,9 +161,9 @@ final class SearchRecorder {
      * Records a node and the nodes of its path that were not recorded yet (without recursion: the
      * path of a local search is as long as the search).
      */
-    private int record(Node<?, String, ?> node) {
-        List<Node<?, String, ?>> missing = new ArrayList<Node<?, String, ?>>();
-        Node<?, String, ?> n = node;
+    private int record(Node<?, ?, ?> node) {
+        List<Node<?, ?, ?>> missing = new ArrayList<Node<?, ?, ?>>();
+        Node<?, ?, ?> n = node;
         while (n != null && !nodeIds.containsKey(n)) {
             missing.add(n);
             n = n.previousNode();
@@ -148,8 +172,8 @@ final class SearchRecorder {
         return nodeIds.get(node);
     }
 
-    private void add(Node<?, String, ?> node) {
-        Node<?, String, ?> previous = node.previousNode();
+    private void add(Node<?, ?, ?> node) {
+        Node<?, ?, ?> previous = node.previousNode();
         int parent = previous == null ? -1 : nodeIds.get(previous);
         double cost = Double.NaN;
         double estimation = Double.NaN;
@@ -169,6 +193,28 @@ final class SearchRecorder {
         }
         nodeIds.put(node, nodes.size());
         nodes.add(new double[]{stateId(node.state()), parent, cost, estimation});
+        Object action = node.action();
+        labels.add(action == null ? null : String.valueOf(action));
+        if (action != null) hasLabels = true;
+    }
+
+    /** @return the node of a solution, by its position in the list of solutions */
+    Node<?, ?, ?> solutionNode(int index) {
+        int id = solutions.get(index);
+        for (Map.Entry<Object, Integer> e : nodeIds.entrySet()) {
+            if (e.getValue() == id) return (Node<?, ?, ?>) e.getKey();
+        }
+        return null;
+    }
+
+    /** Sets the goal node (when it isn't the last one with a goal state, like the first path of k shortest paths). */
+    void setGoalNode(Node<?, ?, ?> node) {
+        goalNode = node;
+    }
+
+    /** @return the id of a node, recording it if it wasn't */
+    int nodeId(Node<?, ?, ?> node) {
+        return record(node);
     }
 
     /**
@@ -203,6 +249,14 @@ final class SearchRecorder {
         json.name("solutions").beginArray();
         for (int s : solutions) json.value(s);
         json.endArray();
+        if (hasLabels && goalTest != null) {
+            json.name("labels").beginArray();
+            for (String l : labels) {
+                if (l == null) json.value(Double.NaN);
+                else json.value(l);
+            }
+            json.endArray();
+        }
     }
 
     static String error(String message) {

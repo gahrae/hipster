@@ -2,6 +2,7 @@ import { type AlgorithmDef } from './algorithms.ts';
 import { distanceScale, heuristicValues, overestimates } from './heuristic.ts';
 import { type GraphModel, adjacency, findNode } from './model.ts';
 import { solvable } from './puzzle.ts';
+import { KINDS, admissibleHeuristic, hasHeuristic, option, textAlgorithms } from './textproblem.ts';
 
 export interface Problem {
   severity: 'error' | 'warning' | 'info';
@@ -52,7 +53,7 @@ function analysePuzzle(model: GraphModel): Analysis {
 
 export function analyse(model: GraphModel): Analysis {
   if (model.puzzle) return analysePuzzle(model);
-  if (model.queens) return { problems: [], blocking: false, negativeWeights: false, goalReachable: true, heuristic: {}, overestimates: false };
+  if (model.queens || model.text) return { problems: [], blocking: false, negativeWeights: false, goalReachable: true, heuristic: {}, overestimates: false };
   const problems: Problem[] = [];
   const negativeWeights = model.edges.some((e) => e.weight < 0);
   const heuristic = heuristicValues(model);
@@ -146,7 +147,30 @@ export interface Availability {
   note?: string;
 }
 
+/** Algorithms on a problem written as text: the ones its formulation allows. */
+function textAvailability(def: AlgorithmDef, model: GraphModel): Availability {
+  const p = model.text!;
+  if (!textAlgorithms(p).includes(def.id)) {
+    if (def.local) return { enabled: false, note: p.kind === 'tsp' ? 'Local search: choose the local search formulation' : 'Local search: for N-Queens and the TSP' };
+    if (def.only) return { enabled: false, note: 'Only for multi-agent paths' };
+    if (def.multi) return { enabled: false, note: 'Needs two costs per edge ("objectives")' };
+    if (p.kind === 'tsp' && option(p, 'formulation') === 'tour') return { enabled: false, note: 'Finds paths: choose the path formulation' };
+    return { enabled: false, note: def.components ? 'Needs one goal state and the predecessors of the states' : 'Not for this problem' };
+  }
+  if (def.local) return { enabled: true };
+  if (def.usesHeuristic && !hasHeuristic(p)) {
+    return { enabled: true, note: p.kind === 'machine' ? 'The problem has no "heuristic" line, so every state estimates 0.' : 'No heuristic is set, so every state estimates 0.' };
+  }
+  if (def.usesHeuristic && def.optimal && !admissibleHeuristic(p)) {
+    return { enabled: true, note: `The ${option(p, KINDS[p.kind].heuristicOption!)} heuristic can overestimate: the result may not be optimal.` };
+  }
+  if (def.id === 'dfs' && p.kind !== 'sudoku') return { enabled: true, note: 'Goes deep first: the path it finds can be very long, or it can get lost in a large space.' };
+  return { enabled: true };
+}
+
 export function availability(def: AlgorithmDef, model: GraphModel, analysis: Analysis): Availability {
+  if (model.text) return textAvailability(def, model);
+  if (def.only) return { enabled: false, note: 'Only for multi-agent paths' };
   if (analysis.negativeWeights && !def.negativeWeights) {
     return { enabled: false, note: 'Needs weights of 0 or more.' };
   }

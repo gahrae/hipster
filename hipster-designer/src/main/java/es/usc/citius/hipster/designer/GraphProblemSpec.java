@@ -81,11 +81,22 @@ final class GraphProblemSpec {
     long seed = 1;
     /** Heuristic of a puzzle: none, misplaced or manhattan. */
     String heuristicName = "none";
+    /** Kind of a problem written as text (machine, planning, sokoban, sudoku, tsp, alignment, mapf), or null. */
+    String problem;
+    /** Text of the problem: the lines that start with "|", without it. */
+    final StringBuilder text = new StringBuilder();
+    /** Options of a problem written as text. */
+    final Map<String, String> options = new LinkedHashMap<String, String>();
 
     static GraphProblemSpec parse(String text) {
         GraphProblemSpec spec = new GraphProblemSpec();
         String[] lines = text.split("\n");
         for (int i = 0; i < lines.length; i++) {
+            if (lines[i].startsWith("|")) {
+                // A line of the problem's text, kept as it is (Sokoban levels start with spaces)
+                spec.text.append(lines[i].substring(1)).append('\n');
+                continue;
+            }
             String line = lines[i].trim();
             if (line.isEmpty()) continue;
             String[] f = line.split("\\s+");
@@ -137,6 +148,12 @@ final class GraphProblemSpec {
                 } else if (key.equals("heuristic")) {
                     expect(f, 2);
                     spec.heuristicName = f[1];
+                } else if (key.equals("problem")) {
+                    expect(f, 2);
+                    spec.problem = f[1];
+                } else if (key.equals("option")) {
+                    expect(f, 3);
+                    spec.options.put(f[1], f[2]);
                 } else if (key.equals("limit")) {
                     expect(f, 2);
                     spec.limit = Integer.parseInt(f[1]);
@@ -148,6 +165,10 @@ final class GraphProblemSpec {
             } catch (IllegalArgumentException e) {
                 throw new IllegalArgumentException("Line " + (i + 1) + ": " + e.getMessage());
             }
+        }
+        if (spec.problem != null) {
+            if (spec.algorithm == null) throw new IllegalArgumentException("No algorithm");
+            return spec;
         }
         if (spec.start == null) throw new IllegalArgumentException("No start state");
         if (spec.goal == null && spec.queens == 0) throw new IllegalArgumentException("No goal state");
@@ -169,6 +190,20 @@ final class GraphProblemSpec {
     int intParam(String name, int defaultValue) {
         String value = params.get(name);
         return value == null ? defaultValue : Integer.parseInt(value);
+    }
+
+    double doubleParamOption(String name, double defaultValue) {
+        String value = options.get(name);
+        try {
+            return value == null ? defaultValue : Double.parseDouble(value);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid number '" + value + "' for " + name);
+        }
+    }
+
+    String option(String name, String defaultValue) {
+        String value = options.get(name);
+        return value == null ? defaultValue : value;
     }
 
     boolean booleanParam(String name, boolean defaultValue) {

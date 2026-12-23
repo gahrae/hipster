@@ -56,18 +56,38 @@ final class LocalSearches {
                 .build();
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
+    /** The problem of a local search on boards written as strings, and its random boards (for the random restarts). */
+    interface Boards {
+        SearchProblem<Void, String, WeightedNode<Void, String, Double>> problem(String start);
+
+        String random(Random random);
+    }
+
     static Iterator<? extends Node<?, String, ?>> iterator(GraphProblemSpec spec) {
-        String id = spec.algorithm;
         final int size = spec.queens;
+        return iterator(spec, spec.start, new Boards() {
+            @Override
+            public SearchProblem<Void, String, WeightedNode<Void, String, Double>> problem(String start) {
+                return LocalSearches.problem(start);
+            }
+
+            @Override
+            public String random(Random random) {
+                return QueensBoards.random(size, random);
+            }
+        });
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static Iterator<? extends Node<?, String, ?>> iterator(GraphProblemSpec spec, final String start, final Boards boards) {
+        String id = spec.algorithm;
         final Random random = new JdkRandom(spec.seed);
-        SearchProblem<Void, String, WeightedNode<Void, String, Double>> problem = problem(spec.start);
+        SearchProblem<Void, String, WeightedNode<Void, String, Double>> problem = boards.problem(start);
         if (id.equals("hillclimbing")) return Hipster.createHillClimbing(problem, false).iterator();
         if (id.equals("enforcedhc")) return Hipster.createHillClimbing(problem, true).iterator();
         if (id.equals("stochastichc")) return Hipster.createStochasticHillClimbing(problem, random).iterator();
         if (id.equals("firstchoicehc")) return Hipster.createFirstChoiceHillClimbing(problem, random).iterator();
         if (id.equals("randomrestart")) {
-            final String start = spec.start;
             RandomRestartHillClimbing.ProblemGenerator<Void, String, WeightedNode<Void, String, Double>> generator =
                     new RandomRestartHillClimbing.ProblemGenerator<Void, String, WeightedNode<Void, String, Double>>() {
                         private boolean first = true;
@@ -75,9 +95,9 @@ final class LocalSearches {
                         @Override
                         public SearchProblem<Void, String, WeightedNode<Void, String, Double>> generate() {
                             // The first climb starts from the start board, the others from random boards
-                            String board = first ? start : QueensBoards.random(size, random);
+                            String board = first ? start : boards.random(random);
                             first = false;
-                            return problem(board);
+                            return boards.problem(board);
                         }
                     };
             return Hipster.createRandomRestartHillClimbing(generator, spec.intParam("restarts", 20)).iterator();

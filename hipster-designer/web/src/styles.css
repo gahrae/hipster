@@ -226,3 +226,54 @@ pre.code { background: var(--bg); border: 1px solid var(--border); border-radius
   .panel.collapsed .expand span { writing-mode: horizontal-tb; }
   .resizer { display: none; }
 }
+
+/* Problems written as text and the search tree */
+.view-switch { display: flex; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--border, #ddd); }
+.view-switch button.active { font-weight: 600; }
+.text-view, .tree-view { padding: 12px; overflow: auto; height: 100%; box-sizing: border-box; }
+.tree-view svg .edge { stroke: #a0aec0; stroke-width: 1; }
+.tree-view svg .edge.current { stroke: #dd6b20; stroke-width: 2; }
+.tree-view svg .edge.solution { stroke: #2f855a; stroke-width: 2.5; }
+.tree-view svg .node { fill: #fff; stroke: #718096; cursor: pointer; }
+.tree-view svg .node.expanded { fill: #90cdf4; stroke: #2b6cb0; }
+.tree-view svg .node.current { fill: #f6ad55; stroke: #c05621; }
+.tree-view svg .node.solution { fill: #68d391; stroke: #2f855a; }
+.state-box pre.problem-text { background: #f7fafc; padding: 8px; border: 1px solid #e2e8f0; max-height: 50vh; overflow: auto; }
+.state-box .facts { display: flex; flex-wrap: wrap; gap: 4px; }
+.state-box .fact { background: #ebf8ff; border: 1px solid #90cdf4; border-radius: 4px; padding: 2px 6px; font-family: monospace; }
+.state-box table.vars th { text-align: right; padding-right: 8px; font-family: monospace; }
+.state-box table.vars td { font-family: monospace; font-size: 1.1em; }
+.state-box table.vars .cell { display: inline-block; min-width: 1.6em; text-align: center; border: 1px solid #cbd5e0; margin-right: 2px; }
+.path-list { margin-top: 12px; }
+.path-list ol { font-family: monospace; font-size: 0.9em; max-height: 40vh; overflow: auto; }
+.path-list .gh { color: #718096; }
+.sokoban, .agents-grid { display: grid; gap: 1px; width: max-content; }
+.sk-cell { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; background: #f7fafc; font-size: 20px; }
+.sk-cell.wall { background: #4a5568; }
+.sk-cell.goal { background: #fefcbf; box-shadow: inset 0 0 0 3px #d69e2e; }
+.sk-cell.box { color: #975a16; }
+.sk-cell.done { color: #2f855a; }
+.sudoku { display: grid; width: max-content; border: 2px solid #2d3748; }
+.sudoku.size4 { grid-template-columns: repeat(4, 40px); }
+.sudoku.size9 { grid-template-columns: repeat(9, 40px); }
+.su-cell { width: 40px; height: 40px; border: 1px solid #cbd5e0; display: flex; align-items: center; justify-content: center; font-size: 20px; box-sizing: border-box; }
+.su-cell.given { font-weight: 700; }
+.su-cell.filled { color: #2b6cb0; }
+.su-cell.right { border-right: 2px solid #2d3748; }
+.su-cell.bottom { border-bottom: 2px solid #2d3748; }
+svg.tsp .route { fill: none; stroke: #2b6cb0; stroke-width: 2; }
+svg.tsp .city { fill: #fff; stroke: #4a5568; stroke-width: 2; }
+svg.tsp .city.visited { fill: #90cdf4; }
+svg.tsp .city.first { fill: #68d391; }
+.alignment table.dp { border-collapse: collapse; font-family: monospace; }
+.alignment table.dp td { width: 18px; height: 18px; border: 1px solid #e2e8f0; }
+.alignment table.dp td.explored { background: #bee3f8; }
+.alignment table.dp td.on-path { background: #68d391; }
+.alignment pre.aligned { font-size: 1.2em; }
+.ag-cell { width: 36px; height: 36px; background: #f7fafc; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.ag-cell.wall { background: #4a5568; }
+.ag-cell .agent { color: #fff; border-radius: 50%; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.ag-cell .goal-label { color: #718096; font-weight: 700; }
+.formulation table { border-collapse: collapse; font-size: 0.9em; }
+.formulation th { text-align: left; vertical-align: top; padding-right: 8px; }
+.formulation td { padding-bottom: 4px; }

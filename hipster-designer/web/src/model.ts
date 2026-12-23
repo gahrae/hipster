@@ -1,6 +1,7 @@
 import type { GridModel } from './grid.ts';
 import type { PuzzleModel } from './puzzle.ts';
 import type { QueensModel } from './queens.ts';
+import type { TextProblem } from './textproblem.ts';
 
 /** Graph search problem edited in the designer. */
 
@@ -45,6 +46,8 @@ export interface GraphModel {
   queens?: QueensModel;
   /** Names of the two costs of a multiobjective graph (each edge has weight and weight2). */
   objectives?: [string, string];
+  /** Set for a problem written as text (state machine, planning, Sokoban...): there are no nodes or edges. */
+  text?: TextProblem;
   /** Factor of the straight-line distance between positions used by D* Lite, when it isn't computed from the edges. */
   pairScale?: number;
 }

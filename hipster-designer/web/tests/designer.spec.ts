@@ -211,6 +211,7 @@ test.describe('algorithm guide', () => {
     await expect(page.getByText('Some answers come from your problem')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'How good must the path be?' })).toBeVisible();
     await page.locator('.option', { hasText: 'The cheapest path, guaranteed' }).click();
+    await page.locator('.option', { hasText: 'Only the cheapest path' }).click();
     await expect(page.locator('#result-title')).toContainText('A*');
     await expect(page.getByRole('link', { name: 'Open A* in the problem designer' }).first())
       .toHaveAttribute('href', 'https://gahrae.github.io/hipster/designer/#a=astar');
@@ -395,4 +396,95 @@ test('finds the Pareto front of a graph with two costs', async ({ page }) => {
   await expect(rows.nth(1)).toHaveClass(/current/);
   await page.getByTestId('code-tab').click();
   await expect(page.getByTestId('code')).toContainText('public final double toll;');
+});
+
+test.describe('problems written as text', () => {
+  test('solves the water jugs as a state machine and shows the search tree', async ({ page }) => {
+    await page.getByTestId('examples').selectOption('jugs');
+    await expect(page.getByTestId('formulation')).toBeVisible();
+    await page.getByTestId('algorithm').selectOption('bfs');
+    await page.getByTestId('run').click();
+    await expect(page.getByTestId('result-summary')).toContainText('Solution found: cost 6, 6 actions');
+    await expect(page.getByTestId('text-view')).toBeVisible();
+    await expect(page.getByTestId('ebf')).toBeVisible();
+    await page.getByTestId('tree-tab').click();
+    await expect(page.getByTestId('search-tree')).toBeVisible();
+    expect(await page.locator('[data-testid="search-tree"] .solution').count()).toBeGreaterThan(1);
+    await page.getByTestId('code-tab').click();
+    await expect(page.getByTestId('code')).toContainText('StateMachine.parse(PROBLEM)');
+  });
+
+  test('plans with STRIPS and a planning heuristic', async ({ page }) => {
+    await page.getByTestId('examples').selectOption('blocks');
+    await page.getByTestId('algorithm').selectOption('astar');
+    await page.getByTestId('run').click();
+    await expect(page.getByTestId('result-summary')).toContainText('Solution found: cost 6');
+    await page.getByTestId('code-tab').click();
+    await expect(page.getByTestId('code')).toContainText('StripsProblem.parse(PROBLEM)');
+  });
+
+  test('pushes the boxes of a Sokoban level', async ({ page }) => {
+    await page.getByTestId('examples').selectOption('sokoban');
+    await page.getByTestId('algorithm').selectOption('astar');
+    await page.getByTestId('run').click();
+    await expect(page.getByTestId('result-summary')).toContainText('Solution found: cost 10');
+    await expect(page.getByTestId('sokoban')).toBeVisible();
+  });
+
+  test('fills a Sudoku by backtracking', async ({ page }) => {
+    await page.getByTestId('examples').selectOption('sudoku4');
+    await page.getByTestId('algorithm').selectOption('dfs');
+    await page.getByTestId('run').click();
+    await expect(page.getByTestId('result-summary')).toContainText('cells filled');
+    await expect(page.getByTestId('sudoku')).toBeVisible();
+  });
+
+  test('plans paths for several agents with CBS', async ({ page }) => {
+    await page.getByTestId('examples').selectOption('mapf');
+    await expect(page.getByTestId('algorithm')).toHaveValue('cbs');
+    await page.getByTestId('run').click();
+    await expect(page.getByTestId('result-summary')).toContainText("sum of the agents' costs");
+    await expect(page.getByTestId('agents')).toBeVisible();
+    await page.getByTestId('code-tab').click();
+    await expect(page.getByTestId('code')).toContainText('Hipster.createConflictBasedSearch(');
+  });
+
+  test('improves a tour of the cities with local search', async ({ page }) => {
+    await page.getByTestId('examples').selectOption('tsp-local');
+    await expect(page.getByTestId('algorithm')).toHaveValue('randomrestart');
+    await expect(page.getByTestId('algorithm').locator('option[value="astar"]')).toHaveCount(0);
+    await page.getByTestId('run').click();
+    await expect(page.getByTestId('result-summary')).toContainText('Best tour: length');
+    await expect(page.getByTestId('tsp')).toBeVisible();
+  });
+
+  test('aligns two sequences', async ({ page }) => {
+    await page.getByTestId('examples').selectOption('alignment');
+    await page.getByTestId('algorithm').selectOption('astar');
+    await page.getByTestId('run').click();
+    await expect(page.getByTestId('result-summary')).toContainText('columns');
+    await expect(page.getByTestId('alignment')).toBeVisible();
+  });
+
+  test('opens an example that fits an algorithm of the guide', async ({ page }) => {
+    await page.goto('/#a=cbs');
+    await expect(page.getByTestId('algorithm')).toHaveValue('cbs');
+    await expect(page.getByTestId('agents')).toBeVisible();
+  });
+
+  test('finds the three shortest routes with Yen', async ({ page }) => {
+    await page.getByTestId('examples').selectOption('romania-ksp');
+    await expect(page.getByTestId('algorithm')).toHaveValue('ksp');
+    await page.getByTestId('run').click();
+    await expect(page.getByTestId('result-summary')).toContainText('cost 418');
+  });
+});
+
+test('recommends CBS in the guide for several agents', async ({ page }) => {
+  const guide = 'file://' + new URL('../../../docs/algorithm-guide.html', import.meta.url).pathname;
+  await page.goto(guide);
+  await page.locator('.option', { hasText: 'Paths for several agents that must not collide' }).click();
+  await expect(page.locator('#result-title')).toContainText('Conflict-Based Search');
+  await expect(page.getByRole('link', { name: 'Open Conflict-Based Search (CBS) in the problem designer' }).first())
+    .toHaveAttribute('href', 'https://gahrae.github.io/hipster/designer/#a=cbs');
 });

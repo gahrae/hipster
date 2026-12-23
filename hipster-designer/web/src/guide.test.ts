@@ -24,6 +24,16 @@ describe('guideLink', () => {
   });
 });
 
+describe('guideLink for problems written as text', () => {
+  it('asks the questions of each kind', () => {
+    const link = (text: string) => { const m = model(text); return guideLink(m, analyse(m)); };
+    expect(link('mapf\na.A\n')).toContain('#goal=agents');
+    expect(link('sudoku\n1...\n..2.\n.3..\n...4\n')).toContain('#goal=constraint');
+    expect(link('tsp\nA 0 0\nB 1 0\nC 0 1\n')).toContain('#goal=optimise&exact=yes&heuristic=admissible');
+    expect(link('planning\noption heuristic ff\nobjects a\ninit p(a)\ngoal p(a)\n')).toContain('heuristic=rough&memory=plenty&backward=no');
+  });
+});
+
 describe('algorithm guide', () => {
   it('links to every algorithm of the designer, by its id', () => {
     const html = readFileSync(new URL('../../../docs/algorithm-guide.html', import.meta.url), 'utf8');

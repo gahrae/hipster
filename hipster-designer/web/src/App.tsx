@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ALGORITHMS, algorithmById, type ParamValues } from './algorithms.ts';
 import { analyse, availability } from './analysis.ts';
-import type { ExpectedResult } from './codegen.ts';
+import { type ExpectedResult, expectedResult } from './codegen.ts';
 import { CodePanel } from './components/CodePanel.tsx';
 import { type CompareProgress, ComparePanel } from './components/ComparePanel.tsx';
 import { type Comparison, PATH_COLORS, defaultCompareIds } from './compare.ts';
@@ -10,7 +10,12 @@ import { ProblemPanel } from './components/ProblemPanel.tsx';
 import { SidePanel } from './components/SidePanel.tsx';
 import { RunPanel, type RunState } from './components/RunPanel.tsx';
 import { TextEditor } from './components/TextEditor.tsx';
-import { EXAMPLES } from './examples.ts';
+import { CATEGORIES, EXAMPLES } from './examples.ts';
+import { SearchTreeView } from './components/SearchTreeView.tsx';
+import { TextProblemView } from './components/TextProblemView.tsx';
+import { kindOf } from './components/ProblemPanel.tsx';
+import { KINDS, TEXT_KINDS, isTextKind } from './textproblem.ts';
+import type { AlgorithmDef } from './algorithms.ts';
 import { GridCanvas, type GridTool } from './components/GridCanvas.tsx';
 import { PuzzleView } from './components/PuzzleView.tsx';
 import { QueensView } from './components/QueensView.tsx';
@@ -24,7 +29,7 @@ import { DEFAULT_LIMIT, type SavedState, autosave, exportJson, importFile, initi
 import { SearchRunner } from './runner.ts';
 import { makeFragment, readFragment } from './share.ts';
 import { toRuntimeSpec } from './spec.ts';
-import { ExpansionCounter, Trace, bestLocal, frontCosts } from './trace.ts';
+import { ExpansionCounter, Trace } from './trace.ts';
 
 const HISTORY_LIMIT = 200;
 
@@ -33,11 +38,31 @@ function parse(text: string): { model?: GraphModel; diagnostics: Diagnostic[] } 
   return { model: diagnostics.some((d) => d.severity === 'error') ? undefined : placeNodes(model), diagnostics };
 }
 
+/** Whether an algorithm can run on the problem of a text. */
+function runsOn(def: AlgorithmDef | undefined, text: string): boolean {
+  const m = parse(text).model;
+  return def !== undefined && m !== undefined && availability(def, m, analyse(m)).enabled;
+}
+
+/** An example for an algorithm that can't run on the problem shown (from a link of the algorithm guide). */
+function exampleFor(def: AlgorithmDef): string | undefined {
+  const ex = EXAMPLES.find((x) => x.algorithm === def.id) ?? (def.local ? EXAMPLES.find((x) => x.id === 'queens') : undefined)
+    ?? EXAMPLES.find((x) => runsOn(def, x.text));
+  return ex?.text;
+}
+
+/** Algorithms tried, in order, when the one chosen can't run on a new problem. */
+const PREFERRED = ['astar', 'cbs', 'hillclimbing', 'multiobjective', 'bfs'];
+
 export function App() {
   const initial = useMemo(() => {
     const s = initialState();
-    // A link to a local search (from the guide) needs an N-Queens problem
-    if (algorithmById(s.algorithm)?.local && !/^\s*queens\b/m.test(s.text)) return { ...s, text: EXAMPLES.find((x) => x.id === 'queens')!.text };
+    // A link to an algorithm (from the guide) that can't run on the saved problem opens an example for it
+    const def = algorithmById(s.algorithm);
+    if (def && !runsOn(def, s.text)) {
+      const text = exampleFor(def);
+      if (text) return { ...s, text };
+    }
     return s;
   }, []);
   const first = useMemo(() => parse(initial.text), []);
@@ -53,6 +78,7 @@ export function App() {
   const [gridTool, setGridTool] = useState<GridTool>(0);
   const [costBrush, setCostBrush] = useState(3);
   const [tab, setTab] = useState<'run' | 'compare' | 'code'>('run');
+  const [centerView, setCenterView] = useState<'problem' | 'tree'>('problem');
   const [compareIds, setCompareIds] = useState<string[]>();
   const [comparison, setComparison] = useState<Comparison>();
   const [compareProgress, setCompareProgress] = useState<CompareProgress>();
@@ -180,18 +206,20 @@ export function App() {
     setSelection(undefined);
   };
 
-  // Local search runs only on N-Queens, and N-Queens only with local search
-  const isQueens = model.queens !== undefined;
+  // When the kind of problem changes, an algorithm that can't run on it is replaced by one that can
+  const family = kindOf(model) + (model.text?.options.formulation ?? '');
   useEffect(() => {
-    if (isQueens && !algorithm.local) setAlgorithmId('hillclimbing');
-    if (!isQueens && algorithm.local && !textHasErrors) setAlgorithmId('astar');
-  }, [isQueens]);
+    if (textHasErrors || availability(algorithm, model, analysis).enabled) return;
+    const next = [...PREFERRED.map((id) => algorithmById(id)!), ...ALGORITHMS].find((d) => availability(d, model, analysis).enabled);
+    if (next) setAlgorithmId(next.id);
+  }, [family]);
 
-  /** A link to a local search (from the guide) opens the N-Queens example when the problem isn't N-Queens. */
+  /** A link to an algorithm (from the guide) opens an example for it when it can't run on the problem shown. */
   const queensFor = (algorithmId: string | undefined) => {
-    if (!algorithmById(algorithmId ?? '')?.local || isQueens) return;
-    const ex = EXAMPLES.find((x) => x.id === 'queens')!;
-    loadText(ex.text);
+    const def = algorithmById(algorithmId ?? '');
+    if (!def || availability(def, model, analysis).enabled) return;
+    const text = exampleFor(def);
+    if (text) loadText(text);
   };
 
   // A shared link opened in a page that is already open
@@ -394,9 +422,7 @@ export function App() {
   const expected: ExpectedResult | undefined = useMemo(() => {
     const r = run?.result;
     if (!r || !r.ok || stale || r.limitReached || !run?.trace) return undefined;
-    if (model.queens) return { found: r.found, ...bestLocal(run.trace) };
-    if (model.objectives) return { found: r.found, front: frontCosts(run.trace), objectives: model.objectives };
-    return { found: r.found, path: run.trace.solutionPath, cost: run.trace.solutionCost };
+    return expectedResult(model, algorithmById(run.algorithm) ?? algorithm, run.trace);
   }, [run, stale]);
 
   const warnings = useMemo(() => [...new Set(analysis.problems.flatMap((p) => p.nodes ?? []))], [analysis]);
@@ -454,8 +480,8 @@ export function App() {
             }}
             onDelete={deleteSelection}
             onKind={(kind) => {
-              if (kind === (model.queens ? 'queens' : model.puzzle ? 'puzzle' : model.grid ? 'grid' : model.objectives ? 'multi' : 'graph')) return;
-              loadText(kind === 'multi' ? EXAMPLES.find((x) => x.id === 'tradeoffs')!.text : kind === 'grid' ? formatGrid(emptyGrid(20, 12)) : kind === 'puzzle' ? formatPuzzle(emptyPuzzle())
+              if (kind === kindOf(model)) return;
+              loadText(isTextKind(kind) ? KINDS[kind].template : kind === 'multi' ? EXAMPLES.find((x) => x.id === 'tradeoffs')!.text : kind === 'grid' ? formatGrid(emptyGrid(20, 12)) : kind === 'puzzle' ? formatPuzzle(emptyPuzzle())
                 : kind === 'queens' ? formatQueens(emptyQueens()) : 'undirected\n');
               setRun(undefined);
               setTimeout(() => canvas.current?.fit(), 0);
@@ -546,7 +572,19 @@ export function App() {
 
   const centerSection = (
         <section class="center" key="canvas">
-          {model.queens ? (
+          <div class="view-switch" role="tablist" aria-label="View">
+            <button type="button" role="tab" aria-selected={centerView === 'problem'} class={centerView === 'problem' ? 'active' : ''} onClick={() => setCenterView('problem')}>Problem</button>
+            <button type="button" role="tab" aria-selected={centerView === 'tree'} class={centerView === 'tree' ? 'active' : ''} onClick={() => setCenterView('tree')} data-testid="tree-tab">Search tree</button>
+          </div>
+          {centerView === 'tree' ? (
+            <SearchTreeView
+              trace={tab === 'run' && !stale ? run?.trace : undefined}
+              position={position}
+              onPosition={(p) => { setPlaying(false); setPosition(p); }}
+            />
+          ) : model.text ? (
+            <TextProblemView problem={model.text} trace={tab === 'run' && !stale ? run?.trace : undefined} position={position} />
+          ) : model.queens ? (
             <QueensView
               queens={model.queens}
               trace={tab === 'run' && !stale ? run?.trace : undefined}
@@ -686,6 +724,8 @@ export function App() {
               loadText(formatPuzzle(emptyPuzzle()));
             } else if (value === 'new-queens') {
               loadText(formatQueens(emptyQueens()));
+            } else if (value.startsWith('new-') && isTextKind(value.slice(4))) {
+              loadText(KINDS[value.slice(4) as keyof typeof KINDS].template);
             } else {
               const ex = EXAMPLES.find((x) => x.id === value);
               if (ex) {
@@ -703,7 +743,12 @@ export function App() {
           <option value="new-grid">New empty grid</option>
           <option value="new-puzzle">New 8-puzzle</option>
           <option value="new-queens">New N-Queens</option>
-          {EXAMPLES.map((x) => <option value={x.id} title={x.description}>{x.name}</option>)}
+          {TEXT_KINDS.map((k) => <option value={`new-${k}`}>New {KINDS[k].label}</option>)}
+          {CATEGORIES.map((c) => (
+            <optgroup label={c}>
+              {EXAMPLES.filter((x) => x.category === c).map((x) => <option value={x.id} title={x.description}>{x.name}</option>)}
+            </optgroup>
+          ))}
         </select>
         <button type="button" onClick={undo} title="Undo (Ctrl+Z)">Undo</button>
         <button type="button" onClick={redo} title="Redo (Ctrl+Shift+Z)">Redo</button>
@@ -805,6 +850,53 @@ function Help({ onClose, onResetLayout }: { onClose: () => void; onResetLayout: 
         <li>Choose Problem: graph with two costs, or the "Fast or cheap" example. Each edge has two costs, such as time and toll.</li>
         <li>Multiobjective LS finds the Pareto front: every route that no other route beats on both costs. Select a route in the chart or the table to show it on the graph.</li>
       </ul>
+      <h3>Problems written as text</h3>
+      <ul>
+        <li>Choose Problem: state machine, planning, Sokoban, Sudoku, travelling salesman, sequence alignment or agents on a grid (or an example of the Planning, Puzzles, Constraints, Optimisation, Sequences or Multi-agent groups). The problem is the text: its first word is the kind, option lines follow, then the problem.</li>
+        <li>The goal is a condition (a solved board, a plan that reaches the goal facts), not one state, so the searches that start from the goal are not offered.</li>
+        <li>The Formulation section shows the states, actions, costs, goal test and heuristic of the problem. The Search tree tab shows the nodes the search created; click one to replay up to it.</li>
+      </ul>
+      <pre>{`machine               # integer variables, conditions and effects
+var a 0..8            # or: var p[1..5] 0..5 (an array)
+var b 0..3
+start a=0 b=0         # p=[3,1,5,2,4] for an array
+goal a == 4 || b == 4
+action fill_a cost 1: a < 8 -> a = 8
+action pour(n in 1..3): a >= n && b + n <= 3 -> a = a - n, b = b + n
+heuristic 0           # optional: an estimate of the cost left, never too high
+# effects read the values before the action; sum/count/all/any(i in 1..5: ...)`}</pre>
+      <pre>{`planning              # STRIPS
+option heuristic ff   # none, goalcount, max (admissible), add, ff
+objects block: a b c  # or untyped: objects a b
+init on(a,b) clear(a) handempty
+goal on(b,a)
+action pickup(?x - block)
+  pre clear(?x) ontable(?x) handempty
+  add holding(?x)
+  del clear(?x) ontable(?x) handempty
+  cost 1`}</pre>
+      <pre>{`sokoban               # # wall, @ player, $ box, . goal, * box on goal
+option deadlocks true # skip boxes pushed into a corner
+#####
+#@$.#
+#####`}</pre>
+      <pre>{`sudoku                # 4 or 9 rows, . for an empty cell
+option mrv true       # fill the cell with the fewest values first
+option forward true   # skip values that leave a cell without values
+1.../..2./.3../...4`}</pre>
+      <pre>{`tsp                   # a city per line: name x y
+option formulation path   # path: build the tour city by city; tour: local search on full tours
+A 0 0
+B 40 10
+C 20 30`}</pre>
+      <pre>{`alignment             # two sequences, one per line
+option mismatch 1
+option gap 2
+GATTACA
+GCATGCU`}</pre>
+      <pre>{`mapf                  # a-h agents, A-H their goals, # wall
+a.#B
+b..A`}</pre>
       <h3>Text notation</h3>
       <pre>{`undirected            # or: directed
 A -- B 4              # edge with weight 4 (default 1)

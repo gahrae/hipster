@@ -15,7 +15,7 @@ export interface AlgorithmDef {
   name: string;
   /** Hipster factory method. */
   factory: string;
-  group: 'Uninformed' | 'Shortest path' | 'Heuristic' | 'Low memory' | 'Anytime and incremental' | 'Local search' | 'Multiobjective';
+  group: 'Uninformed' | 'Shortest path' | 'Heuristic' | 'Low memory' | 'Anytime and incremental' | 'Real-time and multi-agent' | 'Local search' | 'Multiobjective';
   /** One-line description. */
   summary: string;
   /** Finds the cheapest path (with non-negative weights and, if it uses one, an admissible heuristic). */
@@ -36,6 +36,8 @@ export interface AlgorithmDef {
   multi?: boolean;
   /** Uses the random numbers of the seed. */
   random?: boolean;
+  /** Only for one kind of problem written as text (Conflict-Based Search: multi-agent paths). */
+  only?: 'mapf';
 }
 
 export const ALGORITHMS: AlgorithmDef[] = [
@@ -124,6 +126,12 @@ export const ALGORITHMS: AlgorithmDef[] = [
     optimal: true, usesHeuristic: true, negativeWeights: false, params: [], run: 'search', components: false,
   },
   {
+    id: 'dfbnb', name: 'Depth-first branch and bound', factory: 'createDepthFirstBranchAndBound', group: 'Low memory',
+    summary: 'Depth-first search that keeps the best solution so far and prunes paths whose cost + estimate reaches it. Optimal; finds better and better solutions.',
+    optimal: true, usesHeuristic: true, negativeWeights: false, run: 'exhaust', components: false,
+    params: [{ name: 'prune', label: 'Prune revisited states', type: 'boolean', default: true, help: 'Skip states already reached with a lower or equal cost. Much faster in graphs; off, it is a pure tree search.' }],
+  },
+  {
     id: 'arastar', name: 'ARA*', factory: 'createARAStar', group: 'Anytime and incremental',
     summary: 'Finds a quick solution with a high heuristic weight, then improves it until it is optimal.',
     optimal: true, usesHeuristic: true, negativeWeights: false, run: 'exhaust', components: true,
@@ -151,6 +159,23 @@ export const ALGORITHMS: AlgorithmDef[] = [
     summary: 'Searches backwards from the goal and replans as an agent moves. Uses the straight-line heuristic between states.',
     optimal: true, usesHeuristic: true, negativeWeights: false, params: [], run: 'search', components: true,
     pairHeuristic: true,
+  },
+  {
+    id: 'ksp', name: 'K shortest paths (Yen)', factory: 'createKShortestPaths', group: 'Shortest path',
+    summary: 'The k cheapest paths without loops, cheapest first: alternative routes.',
+    optimal: true, usesHeuristic: true, negativeWeights: false, run: 'exhaust', components: true,
+    params: [{ name: 'k', label: 'Paths (k)', type: 'int', default: 3, min: 1, help: 'Number of paths to find.' }],
+  },
+  {
+    id: 'lrtastar', name: 'LRTA*', factory: 'createLRTAStar', group: 'Real-time and multi-agent',
+    summary: 'Real-time search: an agent moves to the best neighbour at once, learning better estimates; repeated trials converge to an optimal path.',
+    optimal: false, usesHeuristic: true, negativeWeights: false, run: 'exhaust', components: true,
+    params: [{ name: 'trials', label: 'Trials', type: 'int', default: 20, min: 1, help: 'Walks from the start to the goal; it stops earlier when a trial learns nothing new.' }],
+  },
+  {
+    id: 'cbs', name: 'Conflict-Based Search', factory: 'createConflictBasedSearch', group: 'Real-time and multi-agent', only: 'mapf',
+    summary: 'Multi-agent paths: plans each agent alone, then splits on the first conflict with a constraint for one agent or the other. Optimal (sum of the agents\' costs).',
+    optimal: true, usesHeuristic: false, negativeWeights: false, params: [], run: 'search', components: false,
   },
   {
     id: 'hillclimbing', name: 'Hill climbing', factory: 'createHillClimbing', group: 'Local search', local: true,

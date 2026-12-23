@@ -42,18 +42,49 @@ public abstract class Algorithm<A,S,N extends Node<A,S,N>> implements Iterable<N
         private int iterations;
         private Collection<N> goalNodes;
         private long elapsed;
+        private boolean found;
+        private boolean limitReached;
 
 
         public SearchResult(N goalNode, int iterations, long elapsed) {
             this.goalNodes = Collections.singletonList(goalNode);
             this.iterations = iterations;
             this.elapsed = elapsed;
+            this.found = goalNode != null;
         }
 
         public SearchResult(Collection<N> goalNodes, int iterations, long elapsed) {
             this.goalNodes = goalNodes;
             this.iterations = iterations;
             this.elapsed = elapsed;
+            this.found = !goalNodes.isEmpty();
+        }
+
+        /**
+         * @param lastNode last node visited (the goal node when {@code found})
+         * @param found whether the search condition was satisfied
+         * @param limitReached whether the search stopped because of an iteration or time limit
+         */
+        public SearchResult(N lastNode, int iterations, long elapsed, boolean found, boolean limitReached) {
+            this(lastNode, iterations, elapsed);
+            this.found = found;
+            this.limitReached = limitReached;
+        }
+
+        /**
+         * @return true if the search stopped at a node that satisfies the search condition. When it is false,
+         * {@link #getGoalNode()} is the last node visited (or null), not a solution.
+         */
+        public boolean isFound() {
+            return found;
+        }
+
+        /**
+         * @return true if the search stopped because it reached its iteration or time limit
+         * (see {@link Algorithm#search(Predicate, int, long)}).
+         */
+        public boolean isLimitReached() {
+            return limitReached;
         }
 
         /**
@@ -145,20 +176,77 @@ public abstract class Algorithm<A,S,N extends Node<A,S,N>> implements Iterable<N
      * @return {@link es.usc.citius.hipster.algorithm.Algorithm.SearchResult with information about the search}
      */
     public SearchResult search(Predicate<N> condition){
+        return search(condition, 0, 0);
+    }
+
+    /**
+     * Runs the algorithm until it returns the goal state, it has no more nodes to explore, or it has
+     * returned {@code maxIterations} nodes.
+     *
+     * @param goalState state to reach
+     * @param maxIterations maximum number of nodes to take from the iterator (0 or less for no limit)
+     * @return result of the search; {@link SearchResult#isFound()} tells whether the goal was reached
+     * and {@link SearchResult#isLimitReached()} whether the limit stopped the search
+     */
+    public SearchResult search(final S goalState, int maxIterations){
+        return search(new Predicate<N>() {
+            @Override
+            public boolean apply(N n) {
+                return goalState != null && n.state().equals(goalState);
+            }
+        }, maxIterations, 0);
+    }
+
+    /**
+     * Runs the algorithm until the condition is satisfied, it has no more nodes to explore, or it has
+     * returned {@code maxIterations} nodes.
+     *
+     * @param condition stop condition (for example, the goal test)
+     * @param maxIterations maximum number of nodes to take from the iterator (0 or less for no limit)
+     * @return result of the search (see {@link #search(Predicate, int, long)})
+     */
+    public SearchResult search(Predicate<N> condition, int maxIterations){
+        return search(condition, maxIterations, 0);
+    }
+
+    /**
+     * Runs the algorithm until the condition is satisfied, it has no more nodes to explore, or it reaches
+     * a limit. Use the limits with algorithms that may not end by themselves, such as searches in infinite
+     * state spaces or local searches.
+     *
+     * @param condition stop condition (for example, the goal test)
+     * @param maxIterations maximum number of nodes to take from the iterator (0 or less for no limit)
+     * @param maxMillis maximum time of the search in milliseconds (0 or less for no limit); it is checked
+     *                  after each node, so a single slow step can exceed it
+     * @return result of the search. {@link SearchResult#isFound()} tells whether a node satisfied the
+     * condition, and {@link SearchResult#isLimitReached()} whether a limit stopped the search; in both
+     * other cases {@link SearchResult#getGoalNode()} is the last node visited.
+     */
+    public SearchResult search(Predicate<N> condition, int maxIterations, long maxMillis){
         int iteration = 0;
         Iterator<N> it = iterator();
         long begin = System.currentTimeMillis();
         N currentNode = null;
+        boolean found = false;
+        boolean limitReached = false;
         while(it.hasNext()){
+            if (maxIterations > 0 && iteration >= maxIterations) {
+                limitReached = true;
+                break;
+            }
+            if (maxMillis > 0 && System.currentTimeMillis() - begin >= maxMillis) {
+                limitReached = true;
+                break;
+            }
             iteration++;
             currentNode = it.next();
             if (condition.apply(currentNode)) {
+                found = true;
                 break;
             }
-
         }
         long end = System.currentTimeMillis();
-        return new SearchResult(currentNode, iteration, end - begin);
+        return new SearchResult(currentNode, iteration, end - begin, found, limitReached);
     }
 
     /**

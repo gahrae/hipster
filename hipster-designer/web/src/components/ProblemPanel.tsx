@@ -5,8 +5,77 @@ import { formatNumber } from '../notation.ts';
 import { MAX_QUEENS, MIN_QUEENS, type QueensModel, conflicts, randomQueens, resizeQueens } from '../queens.ts';
 import { PUZZLE_SIZES, type PuzzleModel, emptyPuzzle, shuffled, solvedBoard } from '../puzzle.ts';
 import type { Selection } from './GraphCanvas.tsx';
+import { formulation } from '../formulation.ts';
+import { KINDS, TEXT_KINDS, type TextKind, type TextProblem, option, textToModel } from '../textproblem.ts';
 
-export type ProblemKind = 'graph' | 'multi' | 'grid' | 'puzzle' | 'queens';
+export type ProblemKind = 'graph' | 'multi' | 'grid' | 'puzzle' | 'queens' | TextKind;
+
+export function kindOf(model: GraphModel): ProblemKind {
+  return model.text ? model.text.kind : model.queens ? 'queens' : model.puzzle ? 'puzzle' : model.grid ? 'grid' : model.objectives ? 'multi' : 'graph';
+}
+
+/** The problem as a search problem (states, actions, cost, goal, heuristic). */
+function Formulation({ model }: { model: GraphModel }) {
+  let rows: [string, string][];
+  try {
+    rows = formulation(model);
+  } catch {
+    return null;
+  }
+  return (
+    <details class="formulation" data-testid="formulation">
+      <summary>Formulation as a search problem</summary>
+      <table>
+        <tbody>{rows.map(([k, v]) => <tr><th>{k}</th><td>{v}</td></tr>)}</tbody>
+      </table>
+    </details>
+  );
+}
+
+/** Options of a problem written as text; the problem itself is edited in the text below. */
+function TextControls({ problem, onChange }: { problem: TextProblem; onChange: (p: TextProblem) => void }) {
+  const info = KINDS[problem.kind];
+  return (
+    <>
+      {info.options.map((o) => (
+        <label class="param" title={o.help}>
+          {o.label}{' '}
+          {o.choices ? (
+            <select
+              aria-label={o.label}
+              value={option(problem, o.name)}
+              onChange={(e) => onChange({ ...problem, options: { ...problem.options, [o.name]: (e.target as HTMLSelectElement).value } })}
+            >
+              {o.choices.map(([v, label]) => <option value={v}>{label}</option>)}
+            </select>
+          ) : (
+            <input
+              type="number"
+              aria-label={o.label}
+              value={option(problem, o.name)}
+              onChange={(e) => {
+                const v = (e.target as HTMLInputElement).value.trim();
+                if (Number.isFinite(Number(v)) && v !== '') onChange({ ...problem, options: { ...problem.options, [o.name]: v } });
+              }}
+            />
+          )}
+          <small>{o.help}</small>
+        </label>
+      ))}
+      <p class="hint">{TEXT_HELP[problem.kind]}</p>
+    </>
+  );
+}
+
+const TEXT_HELP: Record<TextKind, string> = {
+  machine: 'Write the problem in the text below: integer variables (var), the start, the goal condition, actions with a condition and effects, and an optional heuristic. Help shows the notation.',
+  planning: 'Write the problem in the text below: objects, the initial facts, the goal facts and the action schemas with their preconditions (pre), add and delete lists. They are grounded for every combination of objects.',
+  sokoban: 'Edit the level in the text below: # wall, @ player, $ box, . goal, * box on a goal, + player on a goal.',
+  sudoku: 'Edit the board in the text below: 4 or 9 rows of digits, with . for the empty cells.',
+  tsp: 'Edit the cities in the text below: one per line, "name x y". The tour starts at the first one.',
+  alignment: 'Edit the two sequences in the text below, one per line.',
+  mapf: 'Edit the grid in the text below: . free, # wall, a-h the starts of the agents and A-H their goals.',
+};
 
 interface Props {
   model: GraphModel;
@@ -183,7 +252,7 @@ export function ProblemPanel({ model, analysis, selection, onChange, onRename, o
       <select
         aria-label="Problem type"
         data-testid="problem-type"
-        value={model.queens ? 'queens' : model.puzzle ? 'puzzle' : model.grid ? 'grid' : model.objectives ? 'multi' : 'graph'}
+        value={kindOf(model)}
         onChange={(e) => onKind((e.target as HTMLSelectElement).value as ProblemKind)}
       >
         <option value="graph">graph</option>
@@ -191,13 +260,17 @@ export function ProblemPanel({ model, analysis, selection, onChange, onRename, o
         <option value="grid">grid</option>
         <option value="puzzle">sliding puzzle</option>
         <option value="queens">N-Queens (local search)</option>
+        <optgroup label="Written as text">
+          {TEXT_KINDS.map((k) => <option value={k}>{KINDS[k].label}</option>)}
+        </optgroup>
       </select>
     </label>
   );
-  if (model.grid || model.puzzle || model.queens) {
+  if (model.grid || model.puzzle || model.queens || model.text) {
     return (
       <div class="problem-panel">
         <div class="row">{kindSelect}</div>
+        {model.text && <TextControls problem={model.text} onChange={(p) => onChange(textToModel(p))} />}
         {model.grid && <GridControls grid={model.grid} onGrid={onGrid} />}
         {model.puzzle && <PuzzleControls puzzle={model.puzzle} onPuzzle={onPuzzle} />}
         {model.queens && <QueensControls queens={model.queens} onQueens={onQueens} />}
@@ -206,6 +279,7 @@ export function ProblemPanel({ model, analysis, selection, onChange, onRename, o
             {analysis.problems.map((p) => <li class={p.severity}>{p.message}</li>)}
           </ul>
         )}
+        <Formulation model={model} />
       </div>
     );
   }
@@ -334,6 +408,7 @@ export function ProblemPanel({ model, analysis, selection, onChange, onRename, o
           {analysis.problems.map((p) => <li class={p.severity}>{p.message}</li>)}
         </ul>
       )}
+      <Formulation model={model} />
     </div>
   );
 }

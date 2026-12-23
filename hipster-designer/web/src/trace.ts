@@ -24,6 +24,10 @@ export interface RunSuccess {
    * estimation hold the two costs.
    */
   front?: number[];
+  /** Action of each node (null for the first one), for the problems whose actions have names. */
+  labels?: (string | null)[];
+  /** Multi-agent paths: the cells of each agent at each time step, from its start to its goal. */
+  agentPaths?: string[][];
   /** Set when LPA*, D* Lite or AD* repaired a previous path: the steps are the ones of the repair. */
   replanning?: {
     /** Steps of the first search, on the problem before the changes. */
@@ -71,6 +75,23 @@ export class Trace {
     return states.reverse();
   }
 
+  /** Name of the action that reached a node, if the problem names its actions. */
+  label(node: number): string | null {
+    return this.result.labels?.[node] ?? null;
+  }
+
+  /** Nodes of the path to a node, from the root. */
+  pathNodes(node: number): number[] {
+    const nodes: number[] = [];
+    for (let n = node; n >= 0; n = this.parent(n)) nodes.push(n);
+    return nodes.reverse();
+  }
+
+  /** Number of nodes created (returned by the algorithm or on the path of one). */
+  get nodeCount(): number {
+    return this.result.nodes.length / 4;
+  }
+
   nodeAt(step: number): number {
     return this.result.steps[step];
   }
@@ -88,6 +109,27 @@ export class Trace {
     const g = this.goalNode;
     return g === undefined ? undefined : (this.cost(g) ?? undefined);
   }
+}
+
+/**
+ * Effective branching factor: the b of a uniform tree of the depth of the solution with as many nodes as the
+ * search generated (N + 1 = 1 + b + b^2 + ... + b^d), or undefined without a solution.
+ */
+export function branchingFactor(nodes: number, depth: number): number | undefined {
+  if (depth <= 0 || nodes <= depth) return undefined;
+  const total = (b: number) => {
+    let sum = 0;
+    let p = 1;
+    for (let i = 1; i <= depth; i++) { p *= b; sum += p; }
+    return sum;
+  };
+  let lo = 1;
+  let hi = Math.max(2, nodes);
+  for (let i = 0; i < 100; i++) {
+    const mid = (lo + hi) / 2;
+    if (total(mid) < nodes) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
 }
 
 /** Multiobjective search: the two costs of each route of the front, sorted by the first cost. */

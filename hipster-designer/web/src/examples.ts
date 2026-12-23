@@ -3,14 +3,21 @@
 export interface Example {
   id: string;
   name: string;
+  /** What the example shows, in one line. */
   description: string;
+  /** Section of the gallery. */
+  category: Category;
   algorithm: string;
   text: string;
 }
 
+export const CATEGORIES = ['Route finding', 'Puzzles', 'Planning', 'Constraints', 'Optimisation', 'Sequences', 'Multi-agent', 'Multiple criteria'] as const;
+export type Category = (typeof CATEGORIES)[number];
+
 export const EXAMPLES: Example[] = [
   {
     id: 'romania',
+    category: 'Route finding',
     name: 'Romania road map',
     description: 'The classic route-finding problem: from Arad to Bucharest, with straight-line distances as heuristic.',
     algorithm: 'astar',
@@ -18,6 +25,7 @@ export const EXAMPLES: Example[] = [
   },
   {
     id: 'maze',
+    category: 'Route finding',
     name: 'Maze (grid)',
     description: 'The first maze of the Hipster maze visualizer. Compare how many cells BFS, Dijkstra and A* explore.',
     algorithm: 'astar',
@@ -25,6 +33,7 @@ export const EXAMPLES: Example[] = [
   },
   {
     id: 'terrain',
+    category: 'Route finding',
     name: 'Terrain costs (grid)',
     description: 'Cells cost 1 to 9 to enter: a river (9) with two bridges, a swamp (3) and rough ground (2).',
     algorithm: 'astar',
@@ -32,6 +41,7 @@ export const EXAMPLES: Example[] = [
   },
   {
     id: 'small',
+    category: 'Route finding',
     name: 'Small directed graph',
     description: 'Six states and seven weighted, directed edges.',
     algorithm: 'dijkstra',
@@ -39,6 +49,7 @@ export const EXAMPLES: Example[] = [
   },
   {
     id: 'negative',
+    category: 'Route finding',
     name: 'Negative weights',
     description: 'Bellman-Ford finds the cheapest path when some weights are negative.',
     algorithm: 'bellmanford',
@@ -46,6 +57,7 @@ export const EXAMPLES: Example[] = [
   },
   {
     id: 'eightpuzzle',
+    category: 'Puzzles',
     name: '8-puzzle',
     description: 'Slide the tiles into the blank to reach the goal board: compare the heuristics.',
     algorithm: 'astar',
@@ -53,6 +65,7 @@ export const EXAMPLES: Example[] = [
   },
   {
     id: 'queens',
+    category: 'Constraints',
     name: '8 queens (local search)',
     description: 'Place 8 queens so that none attacks another: hill climbing gets stuck, restarts and tabu search escape.',
     algorithm: 'hillclimbing',
@@ -60,9 +73,202 @@ export const EXAMPLES: Example[] = [
   },
   {
     id: 'tradeoffs',
+    category: 'Multiple criteria',
     name: 'Fast or cheap (two costs)',
     description: 'Each road has a time and a toll: Multiobjective LS finds every route that no other beats on both.',
     algorithm: 'multiobjective',
     text: "# Each road has two costs: minutes and toll. The toll roads are fast; the free roads are slow.\n# No route is best on both: Multiobjective LS finds the routes that no other route beats on both (the Pareto front).\nundirected\nobjectives time toll\nstart Home\ngoal Office\n\nHome -- A 10 2\nHome -- B 15 0\nHome -- D 30 0\nA -- C 8 4\nA -- D 12 0\nB -- D 10 0\nB -- E 9 0\nC -- F 7 3\nC -- D 6 1\nD -- F 14 0\nD -- E 8 0\nE -- Office 25 0\nF -- Office 9 2\nD -- Office 28 0\n\npos Home 60 220\npos A 200 100\npos B 200 340\npos C 360 60\npos D 360 220\npos E 360 360\npos F 520 140\npos Office 660 220\n",
+  },
+  {
+    id: "romania-ksp",
+    category: 'Route finding',
+    name: "Alternative routes (k shortest paths)",
+    description: "The 3 cheapest routes from Arad to Bucharest without loops (Yen's algorithm), drawn one after the other.",
+    algorithm: "ksp",
+    text: "# Road map of Romania (Russell and Norvig, \"Artificial Intelligence: A Modern Approach\").\n# The heuristic is the straight-line distance to Bucharest, in km.\nundirected\nstart Arad\ngoal Bucharest\nheuristic table\n\nArad -- Zerind 75\nArad -- Timisoara 118\nArad -- Sibiu 140\nBucharest -- Giurgiu 90\nBucharest -- Urziceni 85\nBucharest -- Fagaras 211\nBucharest -- Pitesti 101\nCraiova -- Drobeta 120\nCraiova -- Rimnicu_Vilcea 146\nCraiova -- Pitesti 138\nDrobeta -- Mehadia 75\nEforie -- Hirsova 86\nFagaras -- Sibiu 99\nHirsova -- Urziceni 98\nIasi -- Neamt 87\nIasi -- Vaslui 92\nLugoj -- Timisoara 111\nLugoj -- Mehadia 70\nOradea -- Zerind 71\nOradea -- Sibiu 151\nPitesti -- Rimnicu_Vilcea 97\nRimnicu_Vilcea -- Sibiu 80\nUrziceni -- Vaslui 142\n\nh Oradea 380\nh Zerind 374\nh Arad 366\nh Timisoara 329\nh Lugoj 244\nh Mehadia 241\nh Drobeta 242\nh Craiova 160\nh Rimnicu_Vilcea 193\nh Pitesti 100\nh Sibiu 253\nh Fagaras 176\nh Giurgiu 77\nh Urziceni 80\nh Hirsova 151\nh Eforie 161\nh Vaslui 199\nh Iasi 226\nh Neamt 234\nh Bucharest 0\n\npos Arad 50 173\npos Bucharest 544 437\npos Craiova 309 499\npos Drobeta 168 482\npos Eforie 803 491\npos Fagaras 392 242\npos Giurgiu 504 528\npos Hirsova 758 400\npos Iasi 661 150\npos Lugoj 168 354\npos Mehadia 173 418\npos Neamt 554 101\npos Oradea 114 46\npos Pitesti 416 371\npos Rimnicu_Vilcea 277 304\npos Sibiu 235 229\npos Timisoara 54 304\npos Urziceni 634 400\npos Vaslui 718 250\npos Zerind 77 110\n",
+  },
+  {
+    id: "lrta",
+    category: 'Route finding',
+    name: "Real-time agent (LRTA*)",
+    description: "An agent that must move at once learns better estimates on each trial and converges to the shortest path.",
+    algorithm: "lrtastar",
+    text: "# LRTA*: an agent that must move at once, looking one step ahead. It learns better estimates on each trial\n# (the cells it visits often), and the trials converge to an optimal path.\ngrid 4\nheuristic distance\n\nS.....X...\n.XXXX.X.X.\n.X....X.X.\n.X.XXXX.X.\n.X......XG\n",
+  },
+  {
+    id: "jugs",
+    category: 'Puzzles',
+    name: "Water jugs (state machine)",
+    description: "Measure 4 litres with a 3 and a 5 litre jug: states are variables, actions have conditions and effects.",
+    algorithm: "bfs",
+    text: "# Water jugs: measure exactly 4 litres with a 3-litre and a 5-litre jug.\nmachine\nvar small 0..3\nvar big 0..5\nstart small=0 big=0\ngoal big == 4\naction fill_small: small < 3 -> small = 3\naction fill_big: big < 5 -> big = 5\naction empty_small: small > 0 -> small = 0\naction empty_big: big > 0 -> big = 0\naction pour_small_big: small > 0 && big < 5 -> big = min(5, big + small), small = small - min(small, 5 - big)\naction pour_big_small: big > 0 && small < 3 -> small = min(3, small + big), big = big - min(big, 3 - small)\n",
+  },
+  {
+    id: "missionaries",
+    category: 'Puzzles',
+    name: "Missionaries and cannibals",
+    description: "A classic river crossing with a safety condition on both banks, written with parameterised actions.",
+    algorithm: "astar",
+    text: "# Missionaries and cannibals: take 3 missionaries and 3 cannibals across the river in a boat for two,\n# never leaving more cannibals than missionaries on a bank that has missionaries.\n# m and c are the people on the left bank; boat is 1 when the boat is on the left.\nmachine\nvar m 0..3\nvar c 0..3\nvar boat 0..1\nstart m=3 c=3 boat=1\ngoal m == 0 && c == 0\naction cross(dm in 0..2, dc in 0..2): boat == 1 && dm + dc >= 1 && dm + dc <= 2 && dm <= m && dc <= c && (m - dm == 0 || m - dm >= c - dc) && (3 - m + dm == 0 || 3 - m + dm >= 3 - c + dc) -> m = m - dm, c = c - dc, boat = 0\naction back(dm in 0..2, dc in 0..2): boat == 0 && dm + dc >= 1 && dm + dc <= 2 && dm <= 3 - m && dc <= 3 - c && (m + dm == 0 || m + dm >= c + dc) && (3 - m - dm == 0 || 3 - m - dm >= 3 - c - dc) -> m = m + dm, c = c + dc, boat = 1\n# Each crossing to the right takes at most 2 people\nheuristic (m + c + 1) / 2\n",
+  },
+  {
+    id: "wolf",
+    category: 'Puzzles',
+    name: "Wolf, goat and cabbage",
+    description: "The farmer's river crossing: 16 states, of which 10 are safe.",
+    algorithm: "bfs",
+    text: "# Wolf, goat and cabbage: the farmer's boat takes one of them at a time. Left alone, the wolf eats the goat\n# and the goat eats the cabbage. 0 is the left bank, 1 the right bank.\nmachine\nvar farmer 0..1\nvar wolf 0..1\nvar goat 0..1\nvar cabbage 0..1\nstart farmer=0 wolf=0 goat=0 cabbage=0\ngoal farmer == 1 && wolf == 1 && goat == 1 && cabbage == 1\naction alone: (wolf != goat || 1 - farmer == goat) && (goat != cabbage || 1 - farmer == goat) -> farmer = 1 - farmer\naction take_wolf: farmer == wolf && (goat != cabbage || 1 - farmer == goat) -> farmer = 1 - farmer, wolf = 1 - wolf\naction take_goat: farmer == goat -> farmer = 1 - farmer, goat = 1 - goat\naction take_cabbage: farmer == cabbage && (wolf != goat || 1 - farmer == goat) -> farmer = 1 - farmer, cabbage = 1 - cabbage\nheuristic (farmer == 0) + (wolf == 0) + (goat == 0) + (cabbage == 0) > 0\n",
+  },
+  {
+    id: "bridge",
+    category: 'Puzzles',
+    name: "Bridge and torch",
+    description: "Actions with different costs (the slower person's time): the cheapest plan is not the shortest one.",
+    algorithm: "astar",
+    text: "# Bridge and torch: four people cross a bridge at night with one torch. At most two cross at a time, at the\n# pace of the slower one. They take 1, 2, 5 and 10 minutes. side[i] is 1 when person i has crossed.\nmachine\nvar side[1..4] 0..1\nvar torch 0..1\nstart side=0 torch=0\ngoal all(i in 1..4: side[i] == 1)\naction cross(a in 1..4, b in 1..4) cost max((a == 1) + 2 * (a == 2) + 5 * (a == 3) + 10 * (a == 4), (b == 1) + 2 * (b == 2) + 5 * (b == 3) + 10 * (b == 4)): a <= b && side[a] == torch && side[b] == torch -> side[a] = 1 - torch, side[b] = 1 - torch, torch = 1 - torch\n# The slowest person still on the left bank has to cross\nheuristic max(0, (side[1] == 0) * 1, (side[2] == 0) * 2, (side[3] == 0) * 5, (side[4] == 0) * 10)\n",
+  },
+  {
+    id: "hanoi",
+    category: 'Puzzles',
+    name: "Towers of Hanoi (4 discs)",
+    description: "An array variable and conditions over all the smaller discs; the optimal solution has 15 moves.",
+    algorithm: "astar",
+    text: "# Towers of Hanoi with 4 discs: move them all to peg 3, one at a time, never a disc on a smaller one.\n# peg[d] is the peg of disc d; disc 1 is the smallest.\nmachine\nvar peg[1..4] 1..3\nstart peg=1\ngoal all(d in 1..4: peg[d] == 3)\naction move(d in 1..4, to in 1..3): peg[d] != to && all(e in 1..d - 1: peg[e] != peg[d] && peg[e] != to) -> peg[d] = to\n# Each disc not on peg 3 has to move at least once\nheuristic count(d in 1..4: peg[d] != 3)\n",
+  },
+  {
+    id: "lights",
+    category: 'Puzzles',
+    name: "Lights Out (3 x 3)",
+    description: "Effects that change several variables in a loop; compare BFS and A* with a weak heuristic.",
+    algorithm: "astar",
+    text: "# Lights Out (3 x 3): pressing a light toggles it and its neighbours up, down, left and right. Switch them all off.\n# Lights are numbered row by row: 1 2 3 / 4 5 6 / 7 8 9.\nmachine\nvar on[1..9] 0..1\nstart on=[1,0,1,0,1,0,1,0,1]\ngoal all(j in 1..9: on[j] == 0)\naction press(i in 1..9): -> for j in 1..9: on[j] = (on[j] + (j == i || j == i - 3 || j == i + 3 || (j == i - 1 && (i - 1) % 3 != 0) || (j == i + 1 && i % 3 != 0))) % 2\n# A press switches off at most 5 lights\nheuristic (count(j in 1..9: on[j] == 1) + 4) / 5\n",
+  },
+  {
+    id: "pancakes",
+    category: 'Puzzles',
+    name: "Pancake sorting (gap heuristic)",
+    description: "A permutation puzzle where a good heuristic makes all the difference: compare A* with Dijkstra.",
+    algorithm: "astar",
+    text: "# Pancake sorting: flip the top k pancakes with a spatula until they are sorted, the smallest (1) on top.\n# p[1] is the top pancake.\nmachine\nvar p[1..7] 1..7\nstart p=[4,7,2,6,1,3,5]\ngoal all(i in 1..7: p[i] == i)\naction flip(k in 2..7): -> for i in 1..k: p[i] = p[k + 1 - i]\n# Gap heuristic (Helmert 2010): neighbours that aren't consecutive (the plate is pancake 8). Each flip fixes at most one gap.\nheuristic count(i in 1..6: abs(p[i] - p[i + 1]) != 1) + (p[7] != 7)\n",
+  },
+  {
+    id: "topspin",
+    category: 'Puzzles',
+    name: "Top Spin (8 tokens)",
+    description: "A permutation puzzle without a heuristic: tens of thousands of states. Pattern databases are the usual cure.",
+    algorithm: "bfs",
+    text: "# Top Spin (8 tokens, a turnstile of 4): rotate the ring of tokens, or reverse the 4 tokens in the turnstile.\n# t[1..4] are in the turnstile.\nmachine\nvar t[1..8] 1..8\nstart t=[4,3,2,1,8,6,5,7]\ngoal all(i in 1..8: t[i] == i)\naction left: -> for i in 1..8: t[i] = t[i % 8 + 1]\naction right: -> for i in 1..8: t[i] = t[(i + 6) % 8 + 1]\naction turn: -> for i in 1..4: t[i] = t[5 - i]\n",
+  },
+  {
+    id: "sokoban",
+    category: 'Puzzles',
+    name: "Sokoban (small)",
+    description: "Push the two boxes onto the goals; compare BFS and A*, with and without dead-end pruning.",
+    algorithm: "astar",
+    text: "sokoban\n#######\n#     #\n# $@$ #\n#.   .#\n#######\n",
+  },
+  {
+    id: "sokoban2",
+    category: 'Puzzles',
+    name: "Sokoban (warehouse)",
+    description: "Three boxes: BFS expands tens of thousands of states, A* a few thousand, greedy search far fewer for a longer solution.",
+    algorithm: "astar",
+    text: "sokoban\n########\n#  .   #\n# $$ @ #\n#  #.  #\n#  $  .#\n#      #\n########\n",
+  },
+  {
+    id: "blocks",
+    category: 'Planning',
+    name: "Blocks world (Sussman anomaly)",
+    description: "STRIPS planning with action schemas grounded for every block; compare h_max, h_add and h_FF.",
+    algorithm: "astar",
+    text: "# Blocks world: the Sussman anomaly. C is on A; build the tower A on B on C.\nplanning\nobjects block: a b c\ninit ontable(a) ontable(b) on(c,a) clear(b) clear(c) handempty\ngoal on(a,b) on(b,c)\naction pickup(?x - block)\n  pre clear(?x) ontable(?x) handempty\n  add holding(?x)\n  del clear(?x) ontable(?x) handempty\naction putdown(?x - block)\n  pre holding(?x)\n  add ontable(?x) clear(?x) handempty\n  del holding(?x)\naction stack(?x - block, ?y - block)\n  pre holding(?x) clear(?y) ?x != ?y\n  add on(?x,?y) clear(?x) handempty\n  del holding(?x) clear(?y)\naction unstack(?x - block, ?y - block)\n  pre on(?x,?y) clear(?x) handempty ?x != ?y\n  add holding(?x) clear(?y)\n  del on(?x,?y) clear(?x) handempty\n",
+  },
+  {
+    id: "gripper",
+    category: 'Planning',
+    name: "Gripper",
+    description: "A robot with two grippers carries four balls: many symmetric plans. h_add is fast but not optimal here.",
+    algorithm: "astar",
+    text: "# Gripper: a robot with two grippers carries 4 balls from room A to room B.\nplanning\nobjects room: rooma roomb\nobjects ball: b1 b2 b3 b4\nobjects gripper: left right\ninit at-robby(rooma) at(b1,rooma) at(b2,rooma) at(b3,rooma) at(b4,rooma) free(left) free(right)\ngoal at(b1,roomb) at(b2,roomb) at(b3,roomb) at(b4,roomb)\naction move(?from - room, ?to - room)\n  pre at-robby(?from) ?from != ?to\n  add at-robby(?to)\n  del at-robby(?from)\naction pick(?b - ball, ?r - room, ?g - gripper)\n  pre at(?b,?r) at-robby(?r) free(?g)\n  add carry(?b,?g)\n  del at(?b,?r) free(?g)\naction drop(?b - ball, ?r - room, ?g - gripper)\n  pre carry(?b,?g) at-robby(?r)\n  add at(?b,?r) free(?g)\n  del carry(?b,?g)\n",
+  },
+  {
+    id: "logistics",
+    category: 'Planning',
+    name: "Logistics",
+    description: "Trucks and a plane move two packages between cities; flying costs 3. Actions that can never apply are not grounded.",
+    algorithm: "astar",
+    text: "# Logistics: trucks move packages within a city, the plane between the airports. Flying costs 3.\nplanning\nobjects truck: t1 t2\nobjects plane: p1\nobjects place: home airport1 airport2 office\nobjects package: box letter\ninit at(t1,home) at(t2,airport2) at(p1,airport1) at(box,home) at(letter,office) road(home,airport1) road(airport1,home) road(airport2,office) road(office,airport2) air(airport1,airport2) air(airport2,airport1)\ngoal at(box,office) at(letter,home)\naction drive(?t - truck, ?from - place, ?to - place)\n  pre at(?t,?from) road(?from,?to)\n  add at(?t,?to)\n  del at(?t,?from)\naction fly(?p - plane, ?from - place, ?to - place)\n  pre at(?p,?from) air(?from,?to)\n  add at(?p,?to)\n  del at(?p,?from)\n  cost 3\naction load-truck(?b - package, ?t - truck, ?l - place)\n  pre at(?b,?l) at(?t,?l)\n  add in(?b,?t)\n  del at(?b,?l)\naction unload-truck(?b - package, ?t - truck, ?l - place)\n  pre in(?b,?t) at(?t,?l)\n  add at(?b,?l)\n  del in(?b,?t)\naction load-plane(?b - package, ?p - plane, ?l - place)\n  pre at(?b,?l) at(?p,?l)\n  add in(?b,?p)\n  del at(?b,?l)\naction unload-plane(?b - package, ?p - plane, ?l - place)\n  pre in(?b,?p) at(?p,?l)\n  add at(?b,?l)\n  del in(?b,?p)\n",
+  },
+  {
+    id: "sudoku4",
+    category: 'Constraints',
+    name: "Sudoku (4 x 4)",
+    description: "Constraint satisfaction as search over partial boards: depth-first search is backtracking.",
+    algorithm: "dfs",
+    text: "sudoku\n1...\n..2.\n.3..\n...4\n",
+  },
+  {
+    id: "sudoku9",
+    category: 'Constraints',
+    name: "Sudoku (9 x 9)",
+    description: "With MRV and forward checking, depth-first search solves it in a few dozen steps; try without them.",
+    algorithm: "dfs",
+    text: "# The Sudoku of the Wikipedia article.\nsudoku\n53..7....\n6..195...\n.98....6.\n8...6...3\n4..8.3..1\n7...2...6\n.6....28.\n...419..5\n....8..79\n",
+  },
+  {
+    id: "coloring",
+    category: 'Constraints',
+    name: "Map colouring (Australia)",
+    description: "Colour 7 regions with 3 colours so that neighbours differ: a CSP written as a state machine.",
+    algorithm: "dfs",
+    text: "# Map colouring as constraint satisfaction: colour the 7 regions of Australia with 3 colours so that neighbours differ.\n# Regions: 1 WA, 2 NT, 3 SA, 4 Q, 5 NSW, 6 V, 7 T. c[r] is the colour of region r (0: not coloured yet).\n# Each step colours the next region; depth-first search is backtracking.\nmachine\nvar c[1..7] 0..3\nstart c=0\ngoal all(r in 1..7: c[r] != 0)\naction color(r in 1..7, k in 1..3): c[r] == 0 && all(s in 1..r - 1: c[s] != 0) && (r != 1 || (c[2] != k && c[3] != k)) && (r != 2 || (c[1] != k && c[3] != k && c[4] != k)) && (r != 3 || (c[1] != k && c[2] != k && c[4] != k && c[5] != k && c[6] != k)) && (r != 4 || (c[2] != k && c[3] != k && c[5] != k)) && (r != 5 || (c[3] != k && c[4] != k && c[6] != k)) && (r != 6 || (c[3] != k && c[5] != k)) -> c[r] = k\nheuristic count(r in 1..7: c[r] == 0)\n",
+  },
+  {
+    id: "tsp",
+    category: 'Optimisation',
+    name: "Travelling salesman (8 cities)",
+    description: "The shortest tour as a path search: A* with a spanning tree heuristic, or depth-first branch and bound.",
+    algorithm: "astar",
+    text: "# Eight cities; the tour starts and ends at A. Distances are straight lines.\n# Compare A* with the spanning tree heuristic, Dijkstra (no heuristic) and depth-first branch and bound.\ntsp\nA 10 10\nB 60 5\nC 90 40\nD 75 90\nE 30 80\nF 5 50\nG 45 45\nH 70 60\n",
+  },
+  {
+    id: "tsp-local",
+    category: 'Optimisation',
+    name: "Travelling salesman (local search)",
+    description: "Sixteen cities: local search with 2-opt moves; compare hill climbing, random restarts, tabu search and simulated annealing (slower: 100 tries per step).",
+    algorithm: "randomrestart",
+    text: "# Sixteen cities: too many tours for an exact search in the browser. Local search improves a tour with 2-opt moves\n# (reverse a part of it): hill climbing stops at the first local minimum; tabu search and annealing go further.\ntsp\noption formulation tour\nA 12 8\nB 35 4\nC 61 9\nD 88 14\nE 95 38\nF 80 52\nG 92 77\nH 70 93\nI 46 88\nJ 22 95\nK 6 72\nL 15 49\nM 38 30\nN 57 36\nO 50 62\nP 28 65\n",
+  },
+  {
+    id: "alignment",
+    category: 'Sequences',
+    name: "Sequence alignment",
+    description: "Edit distance as a shortest path in the dynamic programming matrix: A* explores a band around the diagonal.",
+    algorithm: "astar",
+    text: "alignment\nGATTACA\nGCATGCU\n",
+  },
+  {
+    id: "alignment-dna",
+    category: 'Sequences',
+    name: "DNA alignment",
+    description: "Two longer sequences with a gap cost of 2: compare the cells Dijkstra and A* explore.",
+    algorithm: "astar",
+    text: "alignment\noption gap 2\nACCGTGGATCGTTACCAGT\nACGTCGGATGTTACGCAGT\n",
+  },
+  {
+    id: "mapf",
+    category: 'Multi-agent',
+    name: "Three agents (CBS)",
+    description: "Conflict-Based Search plans each agent alone and branches on conflicts; compare with A* on the joint state.",
+    algorithm: "cbs",
+    text: "# Three agents cross a room with pillars: a and b swap corners, c goes down. Conflict-Based Search plans\n# each agent alone and adds a constraint at each conflict; the joint search moves all agents at once.\nmapf\na.....B\n.##.##.\n...c...\n.##.##.\nb..C..A\n",
+  },
+  {
+    id: "mapf-corridor",
+    category: 'Multi-agent',
+    name: "Corridor with a pocket",
+    description: "Two agents must pass each other in a corridor: one waits in the pocket.",
+    algorithm: "cbs",
+    text: "# Two agents in a corridor with one pocket: one must step aside to let the other pass.\nmapf\na....B\n##.###\nb....A\n",
   },
 ];
